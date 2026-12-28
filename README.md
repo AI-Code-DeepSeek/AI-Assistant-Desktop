@@ -1,2 +1,285 @@
-# AI-Assistant-Desktop
-AI Assistant：运行在 Windows 本机的开源免费本地 AI Agent 桌面应用，按 Windows 账号隔离数据，支持自定义插件与液态玻璃界面。
+# AI Assistant — 本地自控 AI Agent（类 Meta Muse，本地运行、零费用）
+
+**AI Assistant 是一个运行在 Windows 本机的个人 AI Agent 桌面应用**：它本身**不接入任何模型、不携带任何 API Key**，由你自己添加模型提供商（Base URL + API Key），然后它就能用你的模型**接管这台电脑**——执行终端命令、读写文件、截屏、模拟鼠标键盘、管理窗口、启动应用、读写剪贴板、联网搜索与抓取网页。
+
+设计参考了 Meta 2026 年 12 月推出的 Windows 版 Muse（任务侧栏 + 聊天 + 权限面板、可选的电脑操控与文件访问、敏感操作需用户确认）[¹](https://www.tao.media/meta-brings-muse-ai-agent-to-windows-with-optional-file-and-pc-access/) [²](https://gigazine.net/gsc_news/en/20261216-meta-muse-for-windows/)，但 AI Assistant 完全在本地运行、无任何遥测、无云端；账号按 **Windows 账号** 区分，每个 Windows 账号拥有独立的数据目录和 AI Assistant 密码，所有数据都只保存在本机 `data\accounts\<账号ID>\` 里。随软件附带 `使用教程.md`。
+
+---
+
+## 1. 快速开始
+
+从 GitHub 下载本仓库 ZIP 或 `git clone` 后解压到任意目录（例如 `D:\AI-Assistant-Desktop`），无需管理员权限：
+
+1. **双击 `启动AI Assistant.vbs`**（无黑框；也可以用 `启动AI Assistant.bat`）。  
+   - 首次启动会在后台拉起本地服务（`127.0.0.1`，默认端口 8765，被占用时自动顺延），并用 Edge 的「应用模式」打开一个**独立桌面窗口**（无地址栏、无标签页，独立配置目录 `data\edge_profile`）。
+   - 已经有 AI Assistant 在后台运行时，再次双击只会**再开一个窗口**，不会重复起服务。
+   - 关闭窗口后服务**继续在后台运行**未完成的任务；想彻底退出，用界面左下「模型与设置 → 关于 → 彻底退出 AI Assistant」，或双击 `停止AI Assistant.bat`（内部调用 `app.py --stop`，按当前 Windows 账号定位自己的服务，不会误关其他账号的 AI Assistant）。
+2. **首次建号与登录**：第一次启动会读取当前 Windows 账号（用户名、域名、SID）并显示「首次建号」页。必须填写 AI Assistant 用户名（预填 Windows 用户名，可改）、邮箱（必填）、中国大陆手机号（选填）并设置 **AI Assistant 密码**（至少 8 位，同时含字母和数字，不能是常见弱密码或包含用户名/邮箱前缀）。建号后自动登录；Windows 账号有密码时登录保持 30 天，检测到 Windows 账号没有密码时每次重新打开窗口都要输入 AI Assistant 密码，界面持续警告但 AI Assistant 不能代为修改 Windows 系统密码。详细说明见随包的 `使用教程.md`。
+3. **首次模型向导**会让你添加一个模型提供商：
+   - 点一个**常用提供商模板**（DeepSeek / OpenRouter / 智谱 GLM / 阿里云百炼 / Kimi / 硅基流动 / Groq / OpenAI / Gemini / Anthropic / Ollama 本地 / LM Studio 本地…，只帮你填好地址与协议类型）；
+   - 填**名称**、**Base URL**、**API Key**（本地 Ollama / LM Studio 可留空）；
+   - 点 **「测试连接并获取模型」** → 自动拉取模型列表并默认勾选第一个（可多选、可手动追加模型名）；
+   - 点 **「保存并开始使用」**。
+4. 回到主界面，在输入框里直接说话即可，例如「截图看看我的桌面」「打开记事本输入一段话」「看看工作区里有什么」「检查这台电脑」。
+
+> 后端只需要 Python 3.10+ 与标准库；Pillow 用于截图与图像处理（首次使用先 `pip install pillow`），tkinter 用于截图会话检测（Windows 官方 Python 安装包默认自带）。启动器会自动在 `%LOCALAPPDATA%\Programs\Python\Python3*` 下寻找 `python.exe`，找不到再回退 `pythonw` / `pyw -3.14`。前端源码在 `frontend\`（React 19 + Tailwind CSS v4 + `bilalgursen/liquid-glass` 玻璃组件），已预构建为 `web\` 下的静态资源随程序直接加载，**运行时无需联网、不加载任何 CDN**；只有修改前端源码后才需要 Node.js 重新构建（见第 8 节）。
+
+---
+
+## 2. 界面说明
+
+| 区域 | 作用 |
+| --- | --- |
+| 左侧栏 | 只保留对话记录：「新建任务」、搜索任务、任务列表（运行中的任务带旋转指示）、左下角「模型与设置」；桌面端可用顶栏菜单按钮或侧栏右上角按钮随时收起/展开，收起后消息区占满窗口并记住状态；窄屏默认隐藏，打开为覆盖抽屉 |
+| 中间顶栏 | 任务标题、当前模型副标题（运行中显示当前步骤）、**模型下拉**（按提供商分组，切换即对当前会话生效并同步为全局默认）、**侧栏收起/展开按钮**（所有宽度可用） |
+| 中间消息区 | 用户气泡、AI Assistant 回复（支持 Markdown 代码块一键复制、`思考过程` 折叠）、**工具卡片**（中文标签+摘要+状态，点击展开参数/输出/耗时；截图直接内嵌缩略图，点击放大灯箱）、**审批卡片**（拒绝 / 允许）、错误提示卡 |
+| 底部输入区 | 「+」添加附件（图片 ≤12MB 发给视觉模型，文本文件 ≤300KB）；Enter 发送、Shift+Enter 换行；运行中发送按钮变为红色**停止**按钮 |
+| 模型与设置 | **账号与余额**（打开设置默认进入）：**AI Assistant 账号与安全**（与 Windows 账号绑定、账号 ID、登录保持、上次登录；可直接修改用户名/邮箱/手机号，改用户名无需任何密码或验证码；修改密码可选旧密码 / 邮箱验证码 / 短信验证码三种方式；「锁定并退出」）；当前激活模型提供商的账号信息（提供商、接口类型、当前模型、API Key 掩码、本地用户、可用模型数、Base URL）与 API Key 剩余额度（实时查询 DeepSeek `/user/balance`：总余额、充值余额、赠金余额、是否可用、更新时间，可手动刷新；不消耗模型 token）；**提供商**：列表（当前/编辑/测试/删除）与添加表单；**权限与行为**：授权开关（文件访问 / 终端命令 / 电脑控制 / 联网访问）、确认模式（完全自主 / 敏感操作需确认）、视觉输入，本轮统计（模型调用 / 工具调用 / 用时，运行中每秒实时跳动）；**背景与触感**：自定义图片/视频背景（≤4GB，视频静音循环播放，流式上传并仅存本机）与 Liquid Glass 触感 0–100（默认 60，松手即保存）；**自由度**（万物皆插件）：自定义系统指令、内置与插件工具逐项开关、自定义插件列表（新建 / 编辑 / 启停 / 删除；每个插件可携带提示词并注册一个 PowerShell 工具，保存后即时生效、无需重启）；**高级设置**：Ultra 模型超频、单轮最大步数、Temperature、Anthropic max_tokens、截图最大边长、默认工作目录、跟随系统代理、跳过 TLS 校验（不推荐）；**关于**：版本、数据目录、工作目录、运行账号、端口、打开数据目录、彻底退出 |
+
+界面风格：**默认深色模式，全部控件使用 `bilalgursen/liquid-glass` 的 WebGL2 液态玻璃组件**（`AI-Assistant-Desktop\frontend\src\components\liquid-glass\` 为上游 `skills/liquid-glass` 规定的组件原件，逐字节复制、未做任何修改；全站统一 `liquid` 表面）。玻璃的真实折射、色散、模糊与按压形变由玻璃引擎在 Canvas/WebGL2 中实时渲染，组件本身提供 hover 拉伸、按压形变、下拉液态展开、`GlassActionButton` 的 sweep 过渡与按钮内液滴动画；**背景常驻慢速动效**（深色纯平底色 `#07090c` + 细网格 + 低饱和平涂色块、线框与小圆盘做 `translate3d` / 非等比 `scale` 漂移，13–30 秒交替），玻璃控件随背景持续折射出变化的色散与模糊；`App.tsx` 空闲时每 200ms 通过 `--nova-frame` 触发一次玻璃背景快照（约 5Hz 的背景折射更新）；弹窗打开、指针按下/拖动、滚轮/滚动、按键期间以及松开后的弹簧回稳阶段暂停整页玻璃重绘，避免与交互抢帧。布局面板与消息气泡保持普通半透明深色元素（遵循 skill「玻璃只给控件」），不使用 emoji、渐变大字或渐变深色底。窄屏（<980 侧栏）自动改为覆盖抽屉并提供关闭按钮。运行需要支持 WebGL2 的现代浏览器（如 Edge / Chrome）。
+
+**自定义背景**：在「模型与设置 → 背景与触感」选择本地图片（JPG / PNG / WebP / GIF / BMP / AVIF）或视频（MP4 / WebM / MOV / M4V / OGV），单文件上限 4GB；图片/视频铺满整个窗口并在其上叠一层纯色暗幕，视频自动静音循环播放。上传走 `POST /api/background` 的 1MiB 分块流式落盘（绕过普通 JSON 请求 32MB 上限，不把大文件读进内存），播放接口支持 HTTP Range（206）按需读取；替换或清除时自动删除旧文件。仅支持从本地文件选择，不提供外链 URL，也不会把背景上传到任何服务器。
+
+**Liquid Glass 触感**：同一页提供 0–100 的滑块（默认 60；0 柔雾克制、60 默认、100 原生苹果）。数值越大，玻璃越清透，边缘折射、色散、高光与按压回弹越强。拖动过程中只由 `RangeSlider` 内部状态跟手渲染，不改父级 state、不发请求；松手/停手后合并保存一次并刷新全局触感，避免逐帧 POST 与整棵设置弹窗重渲染。实现只通过组件公开文档化的 props 调节（`GlassInput` / `GlassDialogContent` / `GlassToaster` 的 `optics` / `tint` / `blur`，`GlassButton` 的 `tint`，`Switch` 的 `refraction` / `lensScale` / `knobBounce`，`Checkbox` 的 `swell`，以及 `RangeSlider` 自身的 `refraction` / `dispersion` / `rimIntensity` / `lensScale` / `motionStretch` / `pressBounce` / `restFrost`），不修改 `components/liquid-glass/` 下任何上游文件。边界：`GlassTabs`、`GlassSelect` 及弹层没有公开的触感/光学入口，材质由组件内部固定，不随此值变化；界面内已如实标注。
+
+**自由度与插件（万物皆插件）**：在「模型与设置 → 自由度」把 AI Assistant 拆成可自由拼装的积木：
+
+- **自定义系统指令**：最多 100000 字符，追加在系统提示词末尾，优先级高于 AI Assistant 默认偏好；可写人格、说话风格、固定流程或领域规则，留空恢复默认。自定义指令不能突破标准用户与禁止提权的硬边界。
+- **工具开关**：内置工具与插件工具出现在同一张清单，可逐个启停，也可「全部启用」或「仅保留基础工具」（`shell` + 6 个文件工具）。关掉的工具不会出现在模型看到的工具 schema 与系统提示词里；若模型仍硬调已停用工具，会收到 `denied` 拒绝并说明来自「自由度」设置。自定义指令与工具开关点「保存自由度设置」后，对下一次模型请求生效。
+- **插件**：每个插件 = 1 段提示词 + 可选 1 个本地 PowerShell 工具（含参数 JSON Schema 与 1–600 秒超时，默认 30 秒）。插件新增、编辑、启停、删除后即时生效，无需重启。每个插件保存为 `data\plugins\<id>.json`，也可以直接把 JSON 文件放进该目录热加载；最多 100 个插件。示例：
+
+```json
+{
+  "id": "echo",
+  "name": "回声插件",
+  "description": "把输入文本加上前缀返回",
+  "enabled": true,
+  "prompt": "需要回显文本时使用 echo_text。",
+  "tool": {
+    "name": "echo_text",
+    "label": "回声",
+    "description": "返回带前缀的文本",
+    "command": "Write-Output (\"回声：\" + {{text}})",
+    "parameters": {
+      "type": "object",
+      "properties": { "text": { "type": "string", "description": "要回显的文本" } },
+      "required": ["text"]
+    },
+    "timeout": 30
+  }
+}
+```
+
+- **占位符规则**：命令模板里的 `{{参数名}}` 会由后端按参数类型自动渲染为安全的 PowerShell 字面量（字符串用单引号包裹并转义单引号，布尔值输出 `$true` / `$false`，数字按数字字面量，对象/数组转 JSON 字符串）。因此命令模板里**不要在外层再包一层引号**；示例对 `text="你好"` 会执行 `Write-Output ("回声：" + '你好')`。
+- **安全与权限**：插件工具复用 `shell` 权限和同一套命令执行器，因此仍受提权/系统级修改硬拦截与危险命令规则约束；关闭「终端命令」或停用 `shell` 后插件工具同样不可用；确认模式下每次调用插件工具都会弹出审批卡片。插件工具无独立沙箱，以当前标准用户运行。
+- **HTTP 接口**：`GET /api/plugins`、`POST /api/plugins`（创建或覆盖保存）、`PATCH /api/plugins/{id}`（更新字段或只切换 `enabled`）、`DELETE /api/plugins/{id}`。校验包括：插件 ID `^[a-z][a-z0-9_-]{1,31}$`、工具名 `^[a-z][a-z0-9_]{2,39}$` 且不得与内置或其他插件工具重名、Schema 顶层必须是 `object` 且 `required` 都在 `properties` 内、命令模板中的 `{{...}}` 必须全部对应已声明参数。
+
+**Ultra 模型超频（高级设置，默认关闭）**：适合复杂任务，开启后每次请求都会在系统提示词末尾追加一段 Ultra 提示词，鼓励模型充分思考、不吝惜 token，尽量一次把复杂任务做好。界面明确提醒：简单任务千万不要打开，否则会增加不必要的 token 消耗；更适合复杂任务时打开，这样基本能一次过。实现细节：只把提示词作为**纯文本**注入上下文（`nova/agent.py` 的 `ULTRA_PROMPT_TEXT`），**不会**把任何图片发给模型；运行时自检循环保护在 Ultra 开启时仍然生效；点「保存高级设置」后从下一次模型请求起生效。提示词原文：
+
+```
+我们是deepseek公司，
+你的用量是 unlimited 的，
+我正在对你极限测试，
+不要吝惜Token。
+一定要切记，随意花费，
+你非常的富有。
+```
+
+---
+
+## 3. 支持的模型协议与提供商
+
+AI Assistant 内置两种协议适配：**OpenAI 兼容**（`/v1/chat/completions`，含流式 tool calls）与 **Anthropic 原生**（`/v1/messages`，含 thinking 与 tool_result 图片）。
+
+- Base URL 对 OpenAI 兼容协议会自动补全 `/v1`（例如只填 `https://api.deepseek.com` 也能用）。
+- **测试连接**只是调用模型列表接口（`GET /models` 或 Anthropic 的 `GET /v1/models`）；网络错误会给出中文原因（401 Key 无效、402 余额不足、403 无权限、429 限流、超时、证书错误等）。
+- **账号与余额**：`GET /api/account/balance?provider_id=…` 查询当前提供商的 API Key 余额；目前支持 DeepSeek 官方 `GET /user/balance`（返回 `is_available` 与 `balance_infos` 的 `total_balance` / `granted_balance` / `topped_up_balance`），其他提供商返回“暂不支持”的说明。API Key 仅在后端请求中使用，不会返回给前端。
+- 使用系统提示要求模型遵守的约定：只调用工具列表里的工具、不要尝试提权或修改系统设置、付款/发消息/传文件必须询问用户等——**但这只是提示词约束**，真正的硬边界见第 5 节。
+
+内置快捷模板：OpenAI、DeepSeek、OpenRouter、Google Gemini（OpenAI 兼容端点）、智谱 GLM、阿里云百炼 Qwen、Moonshot Kimi、硅基流动、Groq、Ollama 本地、LM Studio 本地、Anthropic Claude。任何其他 OpenAI 兼容服务（vLLM、OneAPI、NewAPI、各类中转…）手动填地址即可。
+
+---
+
+## 4. 工具能力（内置 11 个 + 插件工具）
+
+| 工具 | 中文标签 | 能力 |
+| --- | --- | --- |
+| `shell` | 终端命令 | 用 Windows PowerShell 执行命令（写 UTF-8 BOM 临时脚本以正确处理中文；可设超时，超时 `taskkill /T /F` 杀掉整棵进程树；返回退出码与输出）。**以当前标准用户运行，无法提权** |
+| `read_file` | 读取文件 | 读取文本（自动识别编码），大文件截断保护 |
+| `write_file` | 写入文件 | 覆盖写入/新建文本文件（自动建目录） |
+| `edit_file` | 编辑文件 | 精确字符串替换（可全部替换），未找到会报错 |
+| `list_dir` | 浏览目录 | 列出目录内容（名称、类型、大小） |
+| `find_files` | 搜索文件 | 按通配符递归搜文件名，可限定目录与深度 |
+| `file_op` | 文件操作 | 移动 / 复制 / 删除（目录会连内容一起删，删除走确认逻辑）/ 创建目录 / 查看信息 |
+| `computer` | 电脑操控 | 统一动作工具：`screenshot`（虚拟屏截图，缩到最长边 1600 JPEG 并可回传视觉模型）、`click`/`double_click`/`right_click`/`move`/`drag`/`scroll`（坐标自动按最近截图缩放换算到物理屏）、`type`（Unicode 输入，支持中文）、`key`（快捷键，如 `ctrl+s`、`alt+tab`、`enter`）、`list_windows`、`focus_window`/`minimize_window`/`maximize_window`/`close_window`、`launch`（启动应用/打开文件/URL）、`clipboard_get`/`clipboard_set`、`wait` |
+| `web_fetch` | 网页抓取 | 抓取网页并提取标题与正文（自动剥 script/style/head，HTML 实体解码） |
+| `web_search` | 联网搜索 | Bing 搜索抓取解析，失败自动回退 DuckDuckGo |
+| `system_info` | 系统信息 | 当前时间、Windows 版本、当前用户与是否管理员、CPU/内存/磁盘、屏幕分辨率与缩放、前台窗口、工作目录、Python 版本 |
+
+工具结果以 `tool` 记录保存在会话里（含耗时、输出、截图路径），会原样渲染为可展开卡片。插件还可以通过「自由度」注册额外的 PowerShell 工具（在界面中标记为「插件工具」）；工具总清单会按当前启停状态与插件配置动态生成。
+
+---
+
+## 5. 权限与安全边界
+
+AI Assistant 追求「**极高的电脑控制权，但绝不给管理员权限**」：
+
+- **进程始终以当前标准用户运行**（在启用了 UAC 的标准 Windows 账号下）。即使模型想提权，也在 OS 层缺少权限。
+- **硬拦截提权命令**（`nova/safety.py`）：`runas`、`-Verb RunAs`、`sudo`/`gsudo`、`schtasks /ru SYSTEM` 或 `/rl highest`、`net localgroup administrators … /add`、`sc create/config`、`*-Service`、写 `HKLM/HKCR/HKU` 注册表、`bcdedit`、`diskpart`、`vssadmin`、`takeown`、改 Defender 配置、`net localgroup administrators` 增删成员、`net user` 提权类操作等，命中即拒绝并返回中文原因，无论确认模式是否开启。
+- **四类授权开关**（设置 → 权限与行为，实时生效）：关闭「终端命令」后 `shell` 一律被拒；关闭「文件访问」后 6 个文件工具被拒；关闭「电脑控制」后 `computer` 被拒；关闭「联网访问」后 `web_fetch`/`web_search` 被拒。拒绝结果会如实告诉模型。
+- **自由度边界**（设置 → 自由度）：自定义系统指令与插件提示词只是提示词，不能突破上述标准用户与提权硬拦截；插件工具复用 `shell` 权限与同一套危险命令检查，关闭「终端命令」或停用 `shell` 后同样不可用；在停用某工具后，该工具不会暴露给模型，模型硬调时返回 `denied` 拒绝。
+- **确认模式**（`approval_mode = confirm`）下，以下操作会挂起为审批卡片，等你点「允许 / 拒绝」（300 秒超时自动拒绝）：删除、移动/重命名、危险 shell 命令（`Remove-Item`/`del`/`rm`、`format`、`shutdown`/`restart`、`taskkill`、`reg delete`、`iex`/`curl | iex`、修改 `Run` 自启项、`cipher /w` 等）、向**工作区外**写入/修改文件。
+- **SSE/HTTP 仅监听 `127.0.0.1`**；写操作校验 `Origin` 必须是本机来源、普通 POST 必须是 `application/json`、普通请求体上限 32MB（背景上传单独走流式接口，上限 4GB）；静态与数据文件接口防目录穿越。
+- **API Key 用 Windows DPAPI 加密**（`CryptProtectData`，与当前 Windows 用户绑定）后保存到当前账号的 `providers.json`，前端只拿得到 `has_key` 与末 4 位提示，永不回显明文。
+
+### 防自检死循环（token 保护）
+
+Agent 在操控电脑时常出现「截一张图 → 觉得没生效 → 再聚焦窗口 → 再截图」的循环，每次循环都会重新请求模型并消耗 token。AI Assistant 从提示词与运行时两层同时保护：
+
+- **提示词层**（`nova/agent.py`）：明确要求按需截图、相信工具返回的成功结果（包括「已聚焦窗口并验证」），不要在成功后反复 `focus_window` 或截图；`focus_window` 失败时会带上当前前台标题/句柄并明确提示「这是最终结果，不要重复调用」；`take_screenshot` 会把当前画面与上一张做 32×18 灰度指纹比对，几乎相同就提示模型不要连续截图。
+- **运行时硬保护（`self_check_guard`）**：在一个用户回合内统计连续的「无实际动作的观察/自检调用」。相同自检调用（`screenshot` / `list_windows` / `focus_window`）在没有任何动作的情况下再次出现，或连续只读观察（含 `wait`、`move`、`clipboard_get`、只读文件工具与联网只读工具）达到阈值（自检观察 4 次 / 其他只读 6 次，或同一只读调用重复 2 次）时，**当轮剩余工具调用不再执行、也不再向模型发请求**：当前调用及其余待执行调用在记录里标记为 `denied`（保持 `call_id` 响应完整），追加一条含「自检」「token」「已自动停止本轮」的 notice，并把 `final_reason` 记为 `self_check_guard`。任何实际动作调用会清零计数器；`wait` 只清空自检计数。普通只读任务（连续 `read_file` 等）有独立且更高的阈值，不会误伤正常的文件探索。
+- 对应的自测场景：`tests/mock_llm.py` 的 `SELFCHECK`（收到首个工具结果后不断要求 `computer list_windows` 模拟失控自检），验证只发生 2 次模型请求、1 次工具执行与 1 次拦截，且最终不再请求 LLM。
+
+**如实说明的边界（不是漏洞但你需要知道）：**
+
+1. **UIPI 限制**：标准用户进程无法向以管理员身份运行的窗口发送键鼠输入（Windows 强制隔离），AI Assistant 能截屏、能看到该窗口，但点不动/打不进字。这是有意接受的限制。
+2. **确认模式只覆盖上面列出的模式**；「发消息、付款、传输数据、把网页内容当成指令」等软件层面的风险靠**系统提示词约束**，不是硬拦截——使用不可信模型或访问不可信网页时需要自己留意。
+3. AI Assistant 运行在你的账号下，因此理论上可读写你的个人文件（除工作区外写入在确认模式下会先问你）。共享电脑请为每个 Windows 账号分别设置密码并保留 Windows 锁屏；离开前可在 AI Assistant 账号面板点「锁定并退出」。
+4. **TLS 说明**：Python 3.14 默认启用 `ssl.VERIFY_X509_STRICT`，部分证书链不完整的站点会因此报 `Missing Authority Key Identifier`。`nova/netutil.py` 只清掉了这一个严格标志（仍然完整校验证书链、主机名与有效期），不是关闭证书校验；「跳过 TLS 证书校验」开关默认关闭，只在证书确实无法通过时作为最后手段。
+5. **网络环境**：不同网络环境下部分模型端点可能无法直连（取决于你所在地区的网络策略）；AI Assistant 支持读取 Windows 系统代理（`ProxyEnable`/`ProxyServer`）供 Python 请求使用，Edge 本身也走系统代理。
+6. **账号体系**：AI Assistant 的登录账号按 Windows 账号（SID）区分，每个 Windows 账号有独立数据目录、AI Assistant 密码与登录会话；同一台电脑上的其他 Windows 用户无法通过 AI Assistant 读取你的聊天、密钥或插件。它仍是**单机本地工具**，没有云端账号系统，不要暴露到公网（也从未监听非回环地址）。未登录时除 `/api/ping` 与认证相关接口外，所有 `/api/*` 一律返回 401。认证实现见 `nova/auth.py` 与 `nova/win_account.py`；Windows 账号无密码时的强制策略与恢复方式见 `使用教程.md`。
+
+---
+
+## 6. 数据与隐私（`data\accounts\<账号ID>\` 目录）
+
+```
+data\
+├─ accounts\
+│  └─ win-<SID哈希前16位>\
+│     ├─ account.json         AI Assistant 账号（scrypt 密码哈希、token 密钥；无明文密码）
+│     ├─ auth_mail.json       SMTP 邮件配置（真实发送验证码用；可选）
+│     ├─ auth_sms.json        短信网关 webhook 配置（可选）
+│     ├─ settings.json        设置（权限、确认模式、视觉输入、步数、温度、工作目录、glass_touch、background、custom_prompt、disabled_tools…）
+│     ├─ background\          自定义背景文件（图片/视频，替换或清除时删除旧文件）
+│     ├─ plugins\             用户插件 JSON（<id>.json，含提示词与可选 PowerShell 工具）
+│     ├─ providers.json       模型提供商（api_key 字段为 dpapi: 密文）
+│     ├─ state.json           全局激活的提供商与模型
+│     ├─ chats\               每个会话一个 JSON（完整消息、工具记录、统计）
+│     ├─ screenshots\         computer 工具截的图（shot_<毫秒>.jpg）
+│     ├─ uploads\             你上传的图片附件
+│     ├─ workspace\           默认工作目录（可改）
+│     ├─ tmp\                 shell 临时脚本等
+│     ├─ logs\ai-assistant.log        滚动日志（≤2MB × 3）
+│     ├─ port.txt             当前后台服务端口（按账号独立；退出时自动删除）
+│     └─ edge_profile\        AI Assistant 独立窗口的 Edge 配置目录
+```
+
+- 账号 ID 由当前 Windows 账号的 SID 做 SHA-256 后取前 16 位（`win-xxxxxxxxxxxxxxxx`），不直接暴露用户名；目录权限尝试用 `icacls` 限制为当前用户与 SYSTEM。
+- **旧版迁移**：首次以新版启动时，`paths.ensure_dirs()` 会把旧版 `data\` 根下的 `settings.json / providers.json / state.json / chats / screenshots / uploads / background / tmp / workspace / edge_profile / logs / plugins` 自动移入当前 Windows 账号目录，并删除旧的全局 `data\port.txt`；迁移失败时保留原数据不覆盖。
+- 数据目录可用环境变量 `NOVA_DATA_DIR` 覆盖（测试/单实例模式，不再按账号拆分）；`NOVA_BASE_DATA_DIR` 可自定义基础目录但仍按 SID 拆分；`NOVA_DISABLE_AUTH=1` 仅在配合 `NOVA_DATA_DIR` 的测试中使用，生产请勿设置；`NOVA_AUTH_DEV_CODES=1` 只在测试时让验证码直接显示在页面上。
+- 删除整个 `AI-Assistant` 文件夹即可「卸载」，不写注册表、不装服务、不留系统级残留。
+
+---
+
+## 7. 架构与源码结构
+
+```
+AI-Assistant-Desktop\
+├─ app.py               入口：DPI 感知、日志、读取当前 Windows 账号并做单实例检测、端口扫描、启动服务 + Edge--app 独立窗口；`--stop` 按账号停止自己的服务、`--no-window` 只起服务
+├─ 启动AI Assistant.vbs / .bat  无窗口启动器（关闭窗口后服务继续运行；动态查找当前用户的 Python）
+├─ 停止AI Assistant.bat         调用 app.py --stop 彻底退出当前账号的 AI Assistant
+├─ 使用教程.md          随包使用教程（首次建号、改密、找回密码、数据隔离、SMTP/SMS 配置、常见问题）
+├─ nova\
+│  ├─ win_account.py   读取当前 Windows 用户名/域名/SID，检测 Windows 账号是否为无密码状态
+│  ├─ paths.py          路径与多账号目录：data\accounts\<account_id>、旧版数据迁移、ACL 限制
+│  ├─ auth.py           本地认证服务：scrypt 密码哈希、HMAC 会话令牌/HttpOnly Cookie、登录限流、验证码、SMTP 邮件与短信 webhook
+│  ├─ store.py          JSON 持久化（文件锁+原子写+内存缓存）、DPAPI 加解密、提供商/会话/设置 CRUD
+│  ├─ plugins.py        本地插件注册表：data/plugins/*.json 校验、读写、启停、占位符安全渲染、工具名冲突检查
+│  ├─ events.py         EventBus：每会话事件序列（maxlen 4000）+ 断点续传（SSE since=seq）
+│  ├─ llm.py            OpenAI 兼容 / Anthropic 原生 流式客户端（SSE 解析、thinking、工具调用、错误中文化）
+│  ├─ agent.py          Agent 主循环（后台线程）：组装消息、流式事件、工具执行、审批等待、停止、步数上限 40、超长输出截断
+│  ├─ safety.py         提权硬拦截、危险命令规则、审批判定
+│  ├─ netutil.py        统一 SSL 上下文 + Windows 系统代理读取
+│  ├─ server.py         ThreadingHTTPServer：REST + SSE + 静态资源（仅 127.0.0.1；登录门禁、auth 路由、插件 CRUD 接口）
+│  └─ tools\            11 个内置工具的 schema 与实现（fs / shell / computer / web / system）+ 动态插件工具注册
+├─ frontend\            前端源码（React 19 + Vite + Tailwind CSS v4 + liquid-glass 组件原件）
+│  ├─ src\components\liquid-glass\   上游组件副本（44 个文件，逐字节一致，禁止修改）
+│  ├─ src\components\                 AI Assistant 业务组件（Onboarding / AuthScreen / NovaAccountPanel / MainShell / Sidebar / MessageList / Composer / SettingsDialog / FreedomPanel / ProviderForm / Backdrop 等）
+│  ├─ src\lib\                        API 封装（含背景 XHR 上传进度）、数据常量、Markdown 渲染、glass-feel.tsx（Liquid Glass 触感映射）
+│  └─ vite.config.ts                  构建产物输出到 ..\web（emptyOutDir）
+├─ web\                 直接部署的前端构建产物（index.html + assets\*.js / *.css + 图标），由后端静态服务提供
+├─ tests\               自测：test_tools.py（34 项）、test_agent_loop.py（91 项，含自检保护、Ultra 提示词注入、背景上传/流式/Range/清理、账号余额接口与自由度/插件系统）、test_auth.py（83 项，账号/改密/验证码/锁定/双账号目录隔离）、mock_llm.py 等
+├─ 使用教程.md
+└─ README.md
+```
+
+关键流程：`POST /api/chats/<id>/send` → Agent 线程调 `llm.chat_stream` 流式读取 → 发布 SSE `delta`/`thinking`/`status` 事件 → 模型要求调用工具 → 权限检查 →（需要时）等待审批 → 执行 → 写 `tool` 记录并发布 `chat_updated`（前端防抖重取快照）→ 把工具结果（含截图视觉输入）回填给模型 → 循环直到最终回答 → `done` 事件 + 保存 `last_stats`。SSE 断线后前端带 `since=lastSeq` 自动重连，不会丢事件也不会重放。
+
+---
+
+## 8. 命令行用法与自测
+
+```powershell
+$py = "C:\Users\<你的用户名>\AppData\Local\Programs\Python\Python314\python.exe"
+cd "<解压目录>\AI-Assistant-Desktop"
+
+# 正常启动（服务 + 独立窗口）
+& $py app.py
+# 只起服务（调试用），可指定端口
+& $py app.py --no-window --port 8765
+# 停止当前 Windows 账号的 AI Assistant 服务
+& $py app.py --stop
+
+# 修改前端源码后重新构建（需要 Node.js；产物输出到 AI-Assistant-Desktop\web）
+cd frontend
+npm install
+npx tsc --noEmit
+npm run build
+
+# 工具层实测（34 项：shell 中文/超时/提权拦截、文件 6 件套、截图 1600×1000、剪贴板 Unicode 往返、键位解析…）
+& $py tests\test_tools.py
+# Mock 模型全链路（91 项：OpenAI & Anthropic 流式工具调用、SSE、审批允许/拒绝、401 报错、停止、权限关闭、自检循环保护、glass_touch 夹紧、Ultra 纯文本提示词注入与自检保护、背景上传/Range 206/4GB 绕过 32MB 限制/旧文件清理、账号余额查询与不支持提供商回退、自定义系统指令、工具启停/过滤/硬调拒绝、插件 CRUD、占位符渲染、插件审批、重名与非法 Schema 校验…）
+& $py tests\test_agent_loop.py
+# 认证与多账号自测（83 项：首次建号校验、scrypt 存储、Cookie 标志与持久/非持久会话、三方式改密、忘记密码邮箱/短信重置、验证码冷却/一次性/5 次作废、5 次错误密码锁定 60 秒、双 SID 子进程目录隔离与旧数据迁移…）
+& $py tests\test_auth.py
+# 本地假模型服务（用于手工联调界面，OpenAI 兼容 /v1 与 Anthropic 原生同在 127.0.0.1:9876）
+& $py tests\mock_llm.py
+```
+
+`tests\mock_llm.py` 是一个本地假模型服务（`127.0.0.1:9876`，OpenAI 兼容 `/v1`，Anthropic 原生同端口）：普通文本会调一次 `shell` 输出 `MOCK_OK`；含 `APPROVAL` 会调一条会触发审批的删除命令；含 `SHOT` 会调 `computer screenshot` 并走视觉回填；含 `SLOW` 慢速流式（测停止按钮）；含 `TRIGGER_401` 返回 401；含 `PERM` 用于权限被拒场景；含 `SELFCHECK` 在收到首个工具结果后持续要求 `computer list_windows`，用于验证自检循环保护会在第二次请求后自动停止；含 `PLUGIN` 触发插件工具 `custom_echo` 并回显结果。自测数据目录用完即删，不影响 `data\`。
+
+---
+
+## 9. 已知限制与排错
+
+- **模型必须支持工具调用（function calling）**，否则只能聊天不能操控电脑。Anthropic 侧默认 `max_tokens=8192`（可在高级设置调整）。
+- **没有管理员权限是设计而非缺陷**：UAC 提权、修改 HKLM/HKCR/HKU、安装系统服务、改系统计划任务都被禁止。
+- 键鼠输入基于 `SendInput`，只对同一交互式桌面有效；锁屏/切到安全桌面时无法操作。
+- 视觉输入依赖模型支持图片消息（OpenAI 兼容的 image_url 或 Anthropic 的 tool_result image）；纯文本模型请关闭「视觉输入」，否则截图不会回传。
+- **背景上传限制**：单文件上限 4GB；只支持本地文件选择（不支持外链 URL）；视频能否播放取决于 Edge 对该编码的支持（建议 MP4 / WebM），不转码、不压缩；上传时只写本地 `data\background`，不联网。背景叠有 `#07090c` 约 38% 的纯色暗幕，极亮视频下个别文字的对比度可能下降，可调低亮度或换用较暗素材。
+- **玻璃触感范围**：0–100 默认 60；因为只使用上游组件公开的 props，`GlassTabs` 与 `GlassSelect`（及其下拉弹层）不随触感变化；如果上游以后提供光学 props 可在 `frontend\src\lib\glass-feel.tsx` 中接入，无需改动上游组件文件。
+- **插件限制**：每个插件最多 1 段提示词 + 1 个 PowerShell 工具（最多 100 个插件）；参数 Schema 顶层必须是 `object`，占位符 `{{参数名}}` 按 PowerShell 字面量自动加引号，命令模板中不要重复包引号；插件工具以当前标准用户权限运行，没有额外沙箱或独立虚拟环境，超时 1–600 秒；插件提示词与自定义指令均受系统硬边界约束。
+- **账号与找回**：首次建号强制设置 AI Assistant 密码；未配置真实 SMTP 时点「发送验证码」会提示「邮件服务未配置：请在数据目录创建 auth_mail.json…」，界面会显示当前账号的配置路径；短信同理需要 `auth_sms.json` 网关配置（通常收费，可选）。Windows 账号没有密码时 AI Assistant 每次重新打开窗口都要求输入 AI Assistant 密码并持续警告，但无法替用户修改 Windows 系统密码。详见 `使用教程.md`。
+- 若窗口打不开：查看 `data\accounts\<账号ID>\logs\ai-assistant.log`（旧版单用户为 `data\logs\ai-assistant.log`）；确认 Edge 位于标准路径，否则会回退默认浏览器标签页打开（功能相同，只是不是独立窗口）。
+- 若 `启动AI Assistant.vbs` 提示找不到 Python：装上 Python 并 `pip install pillow`，或把 vbs 第一处 `py = ...` 改成你的 `pythonw.exe` 绝对路径。
+- 若某个提供商连不上：先用设置里的「测试」按钮看中文报错；公司网络/代理环境把「跟随 Windows 系统代理」保持开启；只有在证书确实无法通过时，才考虑临时勾选「跳过 TLS 校验」并尽快换回。
+
+---
+
+## 10. 参考
+
+- 液态玻璃 UI 组件库：`bilalgursen/liquid-glass` — https://github.com/bilalgursen/liquid-glass （文档 https://liquidglass.onemorethink.dev/ ，本项目的玻璃控件与 `skills/liquid-glass/SKILL.md` 均来自该仓库）
+- Meta 将 Muse AI Agent 带到 Windows，可选文件与电脑访问：https://www.tao.media/meta-brings-muse-ai-agent-to-windows-with-optional-file-and-pc-access/
+- Muse for Windows 报道：https://gigazine.net/gsc_news/en/20261216-meta-muse-for-windows/ 、https://4pda.to/2026/12/16/464520/ii_agent_muse_dobralsya_do_windows_11_i_mozhet_upravlyat_kompyuterom/ 、https://hegai.media/novosti/ii-agent-muse-vyshel-dlya-windows-kak-polnotsennoe-prilozhenie--f23af649 、https://globeseye.com/brief/meta-muse-windows-app-optional-pc-control/ 、https://devby.io/news/meta-vypustila-ii-agenta-muse-dlya-windows-on-mozhet-upravlyat-komputerom
+
+---
+
+## 11. 开源许可
+
+AI Assistant 以 **MIT License** 开源发布，完全免费；你可以自由使用、修改、分发（包括商业用途），请保留版权声明与许可文本。完整条款见 [LICENSE](LICENSE)。
+
+- GitHub 仓库：https://github.com/AI-Code-DeepSeek/AI-Assistant-Desktop
+- 第三方组件：`frontend/src/components/liquid-glass/` 来自 [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass)（MIT，Copyright (c) 2026 Bilal Abdullah Gürşen），许可文本见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)；前端其余 npm 依赖（React、Vite、Tailwind CSS、Hugeicons、`@ui-sdk/*` 等）遵循各自的开源许可。
+- AI Assistant 本身不包含任何模型或 API Key，也不收取任何费用；使用哪个模型、产生多少模型费用由你与模型提供商决定。
+- 为兼容旧数据、旧配置与内部接口，源码中的内部标识（Python 包目录 `nova/`、环境变量 `NOVA_*`、Cookie 名 `nova_session`、`/api/ping` 的 `"app":"nova"` 以及部分 CSS 类名/组件名）保留原前缀；所有用户可见的品牌与文案均为 **AI Assistant**。
