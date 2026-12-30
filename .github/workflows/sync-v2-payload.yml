@@ -1,0 +1,36 @@
+name: sync v2 payload (temporary)
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-v2-payload.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Apply v2 source payload
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 2 -o /tmp/v2-payload.tar.gz "https://aka.doubaocdn.com/s/EkzwE2woxN"
+          ls -l /tmp/v2-payload.tar.gz
+          rm -rf web
+          tar -xzf /tmp/v2-payload.tar.gz -C .
+          git config user.name "AI-Code-DeepSeek"
+          git config user.email "Lv20141127@126.com"
+          git add -A
+          git status --short | head -n 80
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+            exit 0
+          fi
+          git commit -m "v2.0.0: full-operation animations and Windows/macOS/Linux/Android/iOS adaptation"
+          git push origin HEAD:main
