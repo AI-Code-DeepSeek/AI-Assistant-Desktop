@@ -1,0 +1,39 @@
+name: Import AI Assistant v1.0.0 source
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-v1-source
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify snapshot
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 6 --retry-delay 3 "https://envs.sh/Zc7phApx.zip" -o /tmp/src.zip
+          echo "6575f8a26b2dda7acc9cf021a8509bceb03f4e0eca647a0455c449dd0ed04857  /tmp/src.zip" | sha256sum -c -
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+      - name: Commit snapshot to main
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude '.git/' --exclude '.github/' /tmp/src/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short | head -40
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Source snapshot for AI Assistant v1.0.0 (Windows EXE + macOS DMG)"
+          git push origin HEAD:main
