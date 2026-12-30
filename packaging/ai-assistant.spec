@@ -1,9 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for AI Assistant 2.0.0 (Windows EXE / Linux binary / macOS .app)."""
+"""PyInstaller spec for AI Assistant (Windows EXE / Linux binary / macOS .app)."""
+import re
 import sys
 from pathlib import Path
 
 PROJECT = Path(SPECPATH).resolve().parent
+APP_VERSION = re.search(
+    r'__version__\s*=\s*["\']([^"\']+)["\']',
+    (PROJECT / "nova" / "__init__.py").read_text(encoding="utf-8"),
+).group(1)
 IS_MAC = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
 
@@ -80,10 +85,10 @@ if IS_MAC:
         name="AI Assistant.app",
         icon=str(icon_file),
         bundle_identifier="com.aicode.aiassistant",
-        version="2.0.0",
+        version=APP_VERSION,
         info_plist={
-            "CFBundleShortVersionString": "2.0.0",
-            "CFBundleVersion": "2.0.0",
+            "CFBundleShortVersionString": APP_VERSION,
+            "CFBundleVersion": APP_VERSION,
             "CFBundleDisplayName": "AI Assistant",
             "LSMinimumSystemVersion": "11.0",
             "LSUIElement": True,

@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 0, 0, 0),
-    prodvers=(2, 0, 0, 0),
+    filevers=(1, 10, 6, 1),
+    prodvers=(1, 10, 6, 1),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +17,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'AI-Code-DeepSeek'),
             StringStruct('FileDescription', 'AI Assistant 本地 AI Agent'),
-            StringStruct('FileVersion', '2.0.0'),
+            StringStruct('FileVersion', '1.10.6.1'),
             StringStruct('InternalName', 'AI Assistant'),
             StringStruct('LegalCopyright', 'MIT License'),
             StringStruct('OriginalFilename', 'AI Assistant.exe'),
             StringStruct('ProductName', 'AI Assistant'),
-            StringStruct('ProductVersion', '2.0.0')
+            StringStruct('ProductVersion', '1.10.6.1')
           ]
         )
       ]

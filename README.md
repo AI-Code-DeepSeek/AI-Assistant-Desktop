@@ -1,4 +1,4 @@
-# AI Assistant — 本地自控 AI Agent（Windows / macOS / Linux / Android / iOS，v2.0.0）
+# AI Assistant — 本地自控 AI Agent（Windows / macOS / Linux / Android / iOS，v1.10.6.1）
 
 **AI Assistant 是一个运行在本机的个人 AI Agent 桌面应用（支持 Windows、macOS、Linux）**：它本身**不接入任何模型、不携带任何 API Key**，由你自己添加模型提供商（Base URL + API Key），然后它就能用你的模型操作这台电脑——执行终端命令、读写文件、截屏、模拟键盘（Windows 还支持鼠标与窗口管理）、启动应用、读写剪贴板、联网搜索与抓取网页。Android 与 iOS 客户端通过局域网连接运行中的桌面端服务，把同一套液态玻璃界面与全部能力带到手机和平板。
 
@@ -14,12 +14,12 @@
 
 | 系统 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `AI-Assistant-2.0.0-Windows-x64.exe` | 单文件 EXE，双击运行，无需安装 Python |
-| macOS 11+（Intel，M 系列经 Rosetta 2） | `AI-Assistant-2.0.0-macOS-x64.dmg` | 拖入「应用程序」；未单独提供 arm64 DMG，M 系列请安装 Rosetta 2 |
-| Linux x64（免安装） | `AI-Assistant-2.0.0-Linux-x64.tar.gz` | 解压后运行 `./run.sh`；需要 Chromium 系浏览器获得独立窗口，否则回退默认浏览器 |
-| Linux x64（Debian / Ubuntu） | `AI-Assistant-2.0.0-Linux-amd64.deb` | `sudo dpkg -i AI-Assistant-2.0.0-Linux-amd64.deb`，终端执行 `ai-assistant` 或在应用菜单打开 |
-| Android 8.0+ | `AI-Assistant-2.0.0-Android.apk` | WebView 客户端，连接电脑端 `--lan` 地址（debug 签名，未上架应用商店） |
-| iOS / iPadOS 15+ | `AI-Assistant-2.0.0-iOS-unsigned.ipa` | 未签名 IPA，需用免费 Apple ID 经 AltStore / Sideloadly / Xcode 自签；或用 Safari 打开电脑端地址「添加到主屏幕」（PWA） |
+| Windows 10/11 x64 | `AI-Assistant-1.10.6.1-Windows-x64.exe` | 单文件 EXE，双击运行，无需安装 Python |
+| macOS 11+（Intel，M 系列经 Rosetta 2） | `AI-Assistant-1.10.6.1-macOS-x64.dmg` | 拖入「应用程序」；未单独提供 arm64 DMG，M 系列请安装 Rosetta 2 |
+| Linux x64（免安装） | `AI-Assistant-1.10.6.1-Linux-x64.tar.gz` | 解压后运行 `./run.sh`；需要 Chromium 系浏览器获得独立窗口，否则回退默认浏览器 |
+| Linux x64（Debian / Ubuntu） | `AI-Assistant-1.10.6.1-Linux-amd64.deb` | `sudo dpkg -i AI-Assistant-1.10.6.1-Linux-amd64.deb`，终端执行 `ai-assistant` 或在应用菜单打开 |
+| Android 8.0+ | `AI-Assistant-1.10.6.1-Android.apk` | WebView 客户端，连接电脑端 `--lan` 地址（debug 签名，未上架应用商店） |
+| iOS / iPadOS 15+ | `AI-Assistant-1.10.6.1-iOS-unsigned.ipa` | 未签名 IPA，需用免费 Apple ID 经 AltStore / Sideloadly / Xcode 自签；或用 Safari 打开电脑端地址「添加到主屏幕」（PWA） |
 | 校验 | `SHA256SUMS.txt` | 全部发行包 SHA-256 |
 
 **未签名提示（零预算，不购买代码签名证书）**：Windows SmartScreen 提示时点「更多信息 → 仍要运行」；macOS 首次打开请在「应用程序」中右键 AI Assistant →「打开」，或执行 `xattr -dr com.apple.quarantine "/Applications/AI Assistant.app"`；Android 首次安装需在系统设置允许「安装未知来源应用」。发行包由本仓库 `.github/workflows/release.yml` 在 GitHub Actions 公共构建，可用 `SHA256SUMS.txt` 核对。
@@ -29,7 +29,7 @@
 - **Linux**：tar.gz 解压后执行 `./run.sh`（或 `.deb` 安装后执行 `ai-assistant`）。优先用 Chromium / Chrome / Edge / Brave 的 `--app` 打开独立窗口，否则 `xdg-open` 默认浏览器。命令模板使用 bash；电脑工具支持截图、键盘输入、按键、等待、启动应用、读写剪贴板（Wayland 需 `wtype`/`wl-clipboard`/`grim`，X11 需 `xdotool`/`xclip`/`scrot`），鼠标与窗口级动作暂不支持。`systemctl`、`mount`、`apt install` 等系统级命令与 sudo 一样被硬拦截。
 - **Android / iOS**：桌面端执行 `ai-assistant --lan`（Windows 直接运行 EXE 时可加 `--lan`；源码运行 `python app.py --lan`），终端/日志会打印 `http://<电脑局域网IP>:8765/`。手机与电脑连同一 Wi‑Fi，在 App 里填入该地址即可。手机端不存储模型密钥，全部计算与文件仍在电脑上；登录界面仍要求输入当前电脑系统账号对应的 AI Assistant 密码（首次在手机上登录同样受账号密码保护）。iOS 还可在 Safari 打开同一地址后「分享 → 添加到主屏幕」，以 PWA 形式全屏使用。
 - **安装包位置与数据目录**：见第 6 节（Windows `%LOCALAPPDATA%\AI Assistant`，macOS `~/Library/Application Support/AI Assistant`，Linux `~/.local/share/AI Assistant`）。
-- **v2.0.0 动画**：侧栏收起/展开、发送消息、流式回复打字点、思考与工具卡片展开收起、弹窗淡入淡出与缩放、设置页签切换、账号改密区展开、插件编辑器、图片灯箱、复制成功提示、首页卡片入场、运行进度条等每个操作都有对应过渡动画；系统开启「减少动态效果」时自动降级。实现全部为纯 CSS，不引入动画库。
+- **v1.10.6.1 动画**：侧栏收起/展开、发送消息、流式回复打字点、思考与工具卡片展开收起、弹窗淡入淡出与缩放、设置页签切换、账号改密区展开、插件编辑器、图片灯箱、复制成功提示、首页卡片入场、运行进度条等每个操作都有对应过渡动画；系统开启「减少动态效果」时自动降级。实现全部为纯 CSS，不引入动画库。
 - **macOS / Linux 功能边界**：电脑工具支持 `screenshot / type / key / wait / launch / clipboard_get / clipboard_set`（macOS 截屏与键盘输入需授予「屏幕录制」「辅助功能」权限）；鼠标与窗口级动作暂不支持；macOS 无法非交互确认系统账号是否设密，一律每次启动都要输入 AI Assistant 密码；Linux 通过 `passwd -S` 判断无密码时同样强制每次输入密码，无法判断时保守按无密码处理。详见 `使用教程.md`。
 
 ### 1.2 源码运行（开发者）
@@ -237,13 +237,13 @@ AI-Assistant-Desktop\
 ├─ packaging\
 │  ├─ ai-assistant.spec PyInstaller 打包配置（Windows 单文件 EXE；Linux 单文件可执行；macOS .app bundle，LSUIElement、版本/权限描述）
 │  ├─ build_linux.sh    Linux 构建脚本：PyInstaller → 启动烟测 → tar.gz + .deb
-│  └─ version_info.txt  Windows EXE 版本资源（产品名 AI Assistant、版本 2.0.0）
+│  └─ version_info.txt  Windows EXE 版本资源（产品名 AI Assistant、版本 1.10.6.1）
 ├─ mobile\
 │  ├─ android\          Android WebView 客户端（纯 Android SDK 命令行构建，无 Gradle 依赖，build_apk.sh 输出 APK）
 │  └─ ios\              iOS WKWebView 客户端（XcodeGen 工程描述 + Swift 源码，build_ipa.sh 输出未签名 IPA）
 ├─ .github\
 │  ├─ workflows\release.yml       公共 CI：测试 → 构建 Windows EXE、macOS DMG、Linux tar.gz/.deb、Android APK、iOS IPA → 烟测 → 生成 SHA256SUMS.txt → 发布 GitHub Release
-│  ├─ release-notes-v2.0.0.md     v2.0.0 发布说明
+│  ├─ release-notes-v1.10.6.1.md     v1.10.6.1 发布说明
 │  └─ release-notes-v1.0.0.md     v1.0.0 发布说明
 ├─ nova\
 │  ├─ win_account.py   读取当前系统账号：Windows SID/无密码检测；macOS uid+GeneratedUID、保守无密码策略；Linux uid+machine-id 与 passwd -S 检测；测试环境变量覆盖
@@ -314,16 +314,16 @@ python -m pip install -r requirements.txt "pyinstaller==6.22.3"
 python -m PyInstaller --noconfirm --clean packaging/ai-assistant.spec
 
 # Linux 发行包（tar.gz + .deb，含启动烟测；需在 Linux 上执行）
-bash packaging/build_linux.sh 2.0.0 "$PWD/dist-linux"
+bash packaging/build_linux.sh 1.10.6.1 "$PWD/dist-linux"
 
 # 重新生成移动端与 PWA 图标（仓库已包含成品图标；从 assets/icon.png 派生）
 python packaging/prepare_icons.py
 
 # Android APK（需 Android SDK + JDK 17；不依赖 Gradle）
-bash mobile/android/build_apk.sh 2.0.0 20000 "$PWD/android-out"
+bash mobile/android/build_apk.sh 1.10.6.1 20000 "$PWD/android-out"
 
 # iOS 未签名 IPA（需 macOS + Xcode + xcodegen：brew install xcodegen）
-bash mobile/ios/build_ipa.sh 2.0.0 20000 "$PWD/ios-out"
+bash mobile/ios/build_ipa.sh 1.10.6.1 20000 "$PWD/ios-out"
 
 # Windows EXE 本地烟测（临时数据目录 + 8797 端口，不碰正式数据）
 # 启动：dist\AI Assistant.exe --no-window --port 8797
