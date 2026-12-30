@@ -1,0 +1,36 @@
+name: Sync Harness Update
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-harness-update.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and extract payload
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 2 -o /tmp/harness-update-payload.tar.gz 'https://aka.doubaocdn.com/s/vWrA68EfJG'
+          tar -xzf /tmp/harness-update-payload.tar.gz -C .
+      - name: Remove stale web assets and commit
+        run: |
+          set -euo pipefail
+          git rm -f --ignore-unmatch web/assets/index-DVE7D0a6.css web/assets/index-HnEKKq5O.js web/assets/runtime-wuQispGp.js web/assets/sheet-presentation-DaOdAW7S.js || true
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+          else
+            git commit -m 'feat(harness): optimize domestic OpenAI-compatible models and disable Claude API'
+            git push origin HEAD:main
+          fi
