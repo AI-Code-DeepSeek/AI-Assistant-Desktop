@@ -46,6 +46,7 @@ _ADMIN_BLOCKS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\bcsrutil\s+(disable|authenticated-root)\b"), "修改 macOS 系统完整性保护"),
     (re.compile(r"(?i)\bspctl\s+--master-disable\b"), "关闭 macOS Gatekeeper"),
     (re.compile(r"(?i)\bnvram\s+(-[cd]|boot-args)\b"), "修改 macOS 启动参数"),
+    (re.compile(r"(?i)\bdiskutil\s+(erase|partition|reformat|secureErase|zeroDisk|randomDisk|apfs\s+deleteContainer)\b"), "磁盘格式化/擦除"),
     (re.compile(r"(?i)\bdscl\b[^\r\n]*?-passwd\b"), "修改 macOS 账户密码"),
     (re.compile(r"(?i)\bsystemsetup\b[^\r\n]*?-(createuser|deleteuser|adminUser|autologin)\b"), "修改 macOS 系统账户设置"),
 ]
