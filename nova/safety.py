@@ -46,7 +46,7 @@ _ADMIN_BLOCKS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\bcsrutil\s+(disable|authenticated-root)\b"), "修改 macOS 系统完整性保护"),
     (re.compile(r"(?i)\bspctl\s+--master-disable\b"), "关闭 macOS Gatekeeper"),
     (re.compile(r"(?i)\bnvram\s+(-[cd]|boot-args)\b"), "修改 macOS 启动参数"),
-    (re.compile(r"(?i)\bdiskutil\s+(erase|partition|reformat|secureErase|zeroDisk|randomDisk|apfs\s+deleteContainer)\b"), "磁盘格式化/擦除"),
+    (re.compile(r"(?i)\bdiskutil\s+(erase\w*|partition\w*|reformat\w*|secureErase\w*|zeroDisk|randomDisk|apfs\s+deleteContainer)\b"), "磁盘格式化/擦除"),
     (re.compile(r"(?i)\bdscl\b[^\r\n]*?-passwd\b"), "修改 macOS 账户密码"),
     (re.compile(r"(?i)\bsystemsetup\b[^\r\n]*?-(createuser|deleteuser|adminUser|autologin)\b"), "修改 macOS 系统账户设置"),
 ]
@@ -74,7 +74,7 @@ DANGER_SHELL: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\b(remove-itemproperty|set-itemproperty|new-itemproperty)\b[^\r\n]*(currentversion\\run|\\runonce)"), "修改开机自启动项"),
     (re.compile(r"(?i)\b(cipher\s+/w|cleanmgr|clear-recyclebin)\b"), "擦除磁盘/清空回收站"),
     (re.compile(r"(?i)\b(killall|pkill)\b|\bkill\s+-9\b"), "强制结束进程"),
-    (re.compile(r"(?i)\b(diskutil\s+(erase|partition|reformat|secureErase)|mkfs|dd\s+if=)\b"), "磁盘格式化/擦除"),
+    (re.compile(r"(?i)\b(diskutil\s+(erase\w*|partition\w*|reformat\w*|secureErase\w*)|mkfs|dd\s+if=)\b"), "磁盘格式化/擦除"),
 ]
 
 
