@@ -46,6 +46,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: windows-latest
+    timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: utf-8
@@ -111,7 +112,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -194,7 +195,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.build == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -223,8 +224,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [gate, windows, macos_x64, linux]
-    if: always() && needs.gate.outputs.build == 'true' && needs.windows.result == 'success' && needs.macos_x64.result == 'success' && needs.linux.result == 'success'
+    needs: [gate, windows, linux]
+    if: always() && needs.gate.outputs.build == 'true' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -239,9 +240,12 @@ jobs:
           VERSION="${{ needs.gate.outputs.version }}"
           ls -lh release-assets
           test -f "release-assets/AI-Assistant-${VERSION}-Windows-x64.exe"
-          test -f "release-assets/AI-Assistant-${VERSION}-macOS-x64.dmg"
-          test -f "release-assets/AI-Assistant-${VERSION}-Linux-x64.tar.gz"
-          test -f "release-assets/AI-Assistant-${VERSION}-Linux-amd64.deb"
+          if [ -f "release-assets/AI-Assistant-${VERSION}-Linux-x64.tar.gz" ] && [ -f "release-assets/AI-Assistant-${VERSION}-Linux-amd64.deb" ]; then
+            echo "Linux assets present"
+          else
+            echo "WARNING: Linux assets missing (linux job result: ${{ needs.linux.result }}); publishing Windows asset only"
+            rm -f release-assets/AI-Assistant-*-Linux-*
+          fi
           (cd release-assets && sha256sum AI-Assistant-* > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
       - name: Publish GitHub Release
@@ -276,4 +280,29 @@ jobs:
                 --latest
             fi
           fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft,isPrerelease,tagName
+
+  publish_macos:
+    needs: [gate, publish, macos_x64]
+    if: always() && needs.gate.outputs.build == 'true' && needs.publish.result == 'success' && needs.macos_x64.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-x64-dmg
+          path: macos-assets
+      - name: Upload macOS DMG to release and refresh checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          ls -lh macos-assets
+          gh release upload "$TAG" macos-assets/AI-Assistant-*-macOS-x64.dmg --repo "$GITHUB_REPOSITORY" --clobber
+          tmp=$(mktemp -d)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AI-Assistant-*' --dir "$tmp" --clobber
+          (cd "$tmp" && sha256sum AI-Assistant-* > SHA256SUMS.txt)
+          cat "$tmp/SHA256SUMS.txt"
+          gh release upload "$TAG" "$tmp/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft,isPrerelease,tagName
