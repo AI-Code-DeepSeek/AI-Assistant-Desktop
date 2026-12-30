@@ -1,9 +1,10 @@
-"""AI Assistant 启动入口：启动本地服务 + 打开独立窗口（Windows 用 Edge 应用模式；macOS 用 Chrome/Edge 应用模式或默认浏览器）。
+"""AI Assistant 启动入口：启动本地服务 + 打开独立窗口（Windows / macOS / Linux 使用 Chromium --app 或默认浏览器）。
 
 用法：
-  py -3.14 app.py              # 正常启动（启动服务并打开窗口；窗口关闭后服务仍在后台）
+  py -3.14 app.py              # 正常启动（启动服务并打开窗口）
   py -3.14 app.py --no-window  # 只启动服务（调试/服务器用）
   py -3.14 app.py --port 8765  # 指定端口
+  py -3.14 app.py --lan        # 监听局域网（供 Android / iOS 客户端或同网电脑连接）
 """
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
+import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -84,17 +87,36 @@ def _read_port_file() -> int | None:
         return None
 
 
-def _pick_port(preferred: int) -> int:
-    import socket
+def _pick_port(preferred: int, host: str = "127.0.0.1") -> int:
     for port in range(preferred, preferred + 60):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                s.bind(("127.0.0.1", port))
+                s.bind((host, port))
                 return port
             except OSError:
                 continue
     raise RuntimeError("找不到可用端口（8765-8824 都被占用）")
+
+
+def _lan_ipv4_addresses() -> list[str]:
+    ips: set[str] = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = str(info[4][0])
+            if ip and not ip.startswith("127."):
+                ips.add(ip)
+    except Exception:
+        pass
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                ips.add(ip)
+    except Exception:
+        pass
+    return sorted(ips)
 
 
 def _find_edge() -> str | None:
@@ -143,14 +165,26 @@ def _find_mac_browser() -> str | None:
     return None
 
 
+def _find_linux_browser() -> str | None:
+    """Linux 上寻找可用的 Chromium 系浏览器用于 --app 独立窗口。"""
+    for name in (
+        "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+        "microsoft-edge", "microsoft-edge-stable", "brave-browser",
+    ):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
 def launch_window(port: int) -> None:
-    """打开 AI Assistant 独立窗口：Windows 用 Edge --app，macOS 用 Chrome/Edge --app 或默认浏览器。"""
+    """打开 AI Assistant 独立窗口：优先 Chromium/Edge --app，缺失时回退默认浏览器。"""
     url = f"http://127.0.0.1:{port}/"
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" or sys.platform.startswith("linux"):
         _, _, wa_w, wa_h = _logical_workarea()
         win_w = max(1000, min(1500, wa_w - 32))
         win_h = max(680, min(960, wa_h - 32))
-        browser = _find_mac_browser()
+        browser = _find_mac_browser() if sys.platform == "darwin" else _find_linux_browser()
         if browser:
             args = [
                 browser,
@@ -166,13 +200,14 @@ def launch_window(port: int) -> None:
             ]
             try:
                 subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
-                logging.getLogger("nova.app").info("macOS Chromium app window launched: %s (%dx%d)", url, win_w, win_h)
+                logging.getLogger("nova.app").info("%s Chromium app window launched: %s (%dx%d)", sys.platform, url, win_w, win_h)
                 return
             except Exception:
-                logging.getLogger("nova.app").exception("launch macOS Chromium failed, fallback to default browser")
+                logging.getLogger("nova.app").exception("launch Chromium app window failed, fallback to default browser")
+        launcher = "open" if sys.platform == "darwin" else "xdg-open"
         try:
-            subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
-            logging.getLogger("nova.app").info("macOS default browser opened: %s", url)
+            subprocess.Popen([launcher, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+            logging.getLogger("nova.app").info("%s default browser opened: %s", sys.platform, url)
         except Exception:
             logging.getLogger("nova.app").exception("open default browser failed, fallback to webbrowser")
             import webbrowser
@@ -213,13 +248,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="AI Assistant 本地 AI Agent")
     parser.add_argument("--no-window", action="store_true", help="只启动服务，不打开窗口")
     parser.add_argument("--port", type=int, default=0, help="指定端口（默认 8765 起自动选择）")
-    parser.add_argument("--stop", action="store_true", help="停止当前 Windows 账号的 AI Assistant 服务")
+    parser.add_argument("--lan", action="store_true", help="监听局域网（供 Android/iOS 客户端或同网电脑连接，仍需 AI Assistant 密码登录）")
+    parser.add_argument("--host", default="", help="自定义监听地址（默认 127.0.0.1；--lan 时为 0.0.0.0）")
+    parser.add_argument("--stop", action="store_true", help="停止当前系统账号的 AI Assistant 服务")
     args = parser.parse_args()
 
     if args.stop:
         port = _read_port_file()
         if not port or not _port_alive(port):
-            print("当前 Windows 账号的 AI Assistant 没有在运行。")
+            print("当前系统账号的 AI Assistant 没有在运行。")
             return 1
         try:
             req = urllib.request.Request(
@@ -244,17 +281,30 @@ def main() -> int:
     existing = _read_port_file()
     if existing and _port_alive(existing):
         log.info("existing instance on port %s, opening window only", existing)
+        if args.lan:
+            print("AI Assistant 已在运行；如需启用局域网监听，请先执行 --stop 后再用 --lan 启动。")
         if not args.no_window:
             launch_window(existing)
         return 0
 
-    port = args.port or _pick_port(DEFAULT_PORT)
+    bind_host = (args.host or ("0.0.0.0" if args.lan else "127.0.0.1")).strip() or "127.0.0.1"
+    port = args.port or _pick_port(DEFAULT_PORT, bind_host)
     store = Store()
     bus = EventBus()
     agent = AgentManager(store, bus)
-    srv = NovaHTTPServer(("127.0.0.1", port), Handler, store, agent, bus, port)
+    srv = NovaHTTPServer((bind_host, port), Handler, store, agent, bus, port)
     paths.PORT_FILE.write_text(str(port), encoding="utf-8")
-    log.info("listening on http://127.0.0.1:%d  data=%s", port, paths.DATA_DIR)
+    log.info("listening on http://%s:%d  data=%s", bind_host, port, paths.DATA_DIR)
+    if bind_host in ("0.0.0.0", "::"):
+        lan_urls = [f"http://{ip}:{port}/" for ip in _lan_ipv4_addresses()]
+        log.warning("LAN mode enabled (trusted LAN only; password login still required): %s", ", ".join(lan_urls) or f"http://<本机局域网IP>:{port}/")
+        if sys.stderr is not None and not args.no_window:
+            try:
+                print("AI Assistant 局域网访问地址（仅限可信局域网，仍需输入 AI Assistant 密码）：")
+                for u in lan_urls or [f"http://<本机局域网IP>:{port}/"]:
+                    print("  " + u)
+            except Exception:
+                pass
 
     t = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True, name="assistant-http")
     t.start()

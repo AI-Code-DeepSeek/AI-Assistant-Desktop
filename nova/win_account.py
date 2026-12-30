@@ -3,6 +3,8 @@
 - Windows：以用户 SID 为唯一绑定依据（不依赖可改名的用户名）。
 - macOS：以本机 uid + 用户 GeneratedUID 为绑定依据；无法非交互确认系统账号是否设密，
   因此保守地按“无系统密码”策略处理：每次启动都要求输入 AI Assistant 密码。
+- Linux：以 uid + /etc/machine-id（回退主机名）为绑定依据；用 `passwd -S` 判断当前账号
+  是否设置了可用密码（状态 P 才视为有密码），无法确认时保守按“无系统密码”处理。
 - 测试或其它平台：可通过环境变量 NOVA_WIN_USER / NOVA_WIN_SID / NOVA_WIN_HAS_PASSWORD 模拟。
 """
 from __future__ import annotations
@@ -105,6 +107,53 @@ def _macos_sid(user: str) -> str:
     return f"mac:{uid}:{guid or user}"
 
 
+def _linux_names() -> tuple[str, str]:
+    user = getpass.getuser()
+    host = socket.gethostname() or "Linux"
+    return user, host
+
+
+def _linux_machine_id() -> str:
+    for cand in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        try:
+            with open(cand, encoding="utf-8") as f:
+                value = f.read().strip().lower()
+            if value:
+                return value
+        except Exception:
+            continue
+    return ""
+
+
+def _linux_sid(user: str) -> str:
+    """Linux 本地账号稳定标识：linux:<uid>:<machine-id 或 主机名:用户名>。"""
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    machine_id = _linux_machine_id()
+    if machine_id:
+        return f"linux:{uid}:{machine_id}"
+    host = socket.gethostname() or "linux"
+    return f"linux:{uid}:{host}:{user}"
+
+
+def _linux_passwordless() -> bool:
+    """用 `passwd -S` 探测当前账号是否有可用密码；状态 P 视为有密码，其余或失败按无密码保守处理。"""
+    try:
+        r = subprocess.run(
+            ["passwd", "-S"],
+            capture_output=True,
+            timeout=5,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+        if r.returncode == 0:
+            out = (r.stdout or b"").decode("utf-8", "ignore").strip()
+            parts = out.split()
+            if len(parts) >= 2:
+                return parts[1].strip().upper() != "P"
+    except Exception:
+        pass
+    return True
+
+
 if os.name == "nt":
     class _USER_INFO_1(ctypes.Structure):
         _fields_ = [
@@ -187,8 +236,8 @@ def windows_identity() -> dict:
             u, d = _macos_names()
             s = _macos_sid(u)
         else:
-            u, d = _macos_names()
-            s = f"local:{u}"
+            u, d = _linux_names()
+            s = _linux_sid(u)
         user = user or u
         domain = domain or d
         sid = sid or s
@@ -203,7 +252,8 @@ def windows_identity() -> dict:
         # 无法无交互确认 macOS 账号是否设有登录密码，保守按无密码策略处理。
         passwordless = True
     else:
-        passwordless = False
+        # Linux 优先用 passwd -S 判断；探测失败时保守按无密码处理。
+        passwordless = _linux_passwordless()
     account_id = "win-" + hashlib.sha256(sid.encode("utf-8")).hexdigest()[:16]
     platform_name = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
     return {

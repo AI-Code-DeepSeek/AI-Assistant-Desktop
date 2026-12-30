@@ -424,3 +424,496 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   v2.0 操作动效系统
+   目标：用户每一次操作（收起/展开、发送、流式回复、页签切换、弹窗、预览、
+   附件、折叠面板、登录模式切换等）都有对应、克制、连续的过渡。
+   全部使用纯 CSS（不引入第三方动画库），并遵循 prefers-reduced-motion。
+   ========================================================================== */
+
+@keyframes nova-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nova-view-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.994); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nova-scale-in {
+  from { opacity: 0; transform: scale(0.93) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes nova-pop-in {
+  0% { opacity: 0; transform: scale(0.86); }
+  62% { opacity: 1; transform: scale(1.025); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes nova-slide-up {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes nova-slide-left {
+  from { opacity: 0; transform: translate3d(-14px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes nova-slide-right {
+  from { opacity: 0; transform: translate3d(14px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes nova-bubble-user {
+  from { opacity: 0; transform: translate3d(18px, 10px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nova-bubble-ai {
+  from { opacity: 0; transform: translate3d(-12px, 10px, 0) scale(0.975); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nova-chip-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.9); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nova-editor-in {
+  from { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes nova-tab-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes nova-mode-in {
+  from { opacity: 0; transform: translate3d(16px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes nova-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.82; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+@keyframes nova-pulse-dot {
+  0%, 100% { transform: scale(0.85); opacity: 0.45; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+@keyframes nova-typing-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.3; }
+  40% { transform: translateY(-3px); opacity: 1; }
+}
+@keyframes nova-progress-sweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+@keyframes nova-copy-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes nova-lightbox-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nova-lightbox-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes nova-lightbox-img-in {
+  from { opacity: 0; transform: scale(0.9) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes nova-lightbox-img-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.94); }
+}
+@keyframes nova-shutdown-mark {
+  0% { transform: scale(0.75); opacity: 0; }
+  55% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.nova-view-enter { animation: nova-view-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-mode-enter { animation: nova-mode-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-tab-enter { animation: nova-tab-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-editor-enter { animation: nova-editor-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-notice-enter { animation: nova-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-inline-enter { animation: nova-pop-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* 启动 / 退出 / 首次配置 / 登录 */
+.nova-boot-mark { animation: nova-breathe 1.8s ease-in-out infinite; }
+.nova-boot-text { animation: nova-fade-in 0.5s ease both; }
+.nova-shutdown-card { animation: nova-scale-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-shutdown-mark { animation: nova-shutdown-mark 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-onboarding-point { animation: nova-slide-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-onboarding-form { animation: nova-scale-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-auth-side-point { animation: nova-slide-left 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* 侧栏：桌面端宽度过渡 + 内容淡出位移；窄屏抽屉滑入滑出 */
+.nova-sidebar-overlay {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+}
+.nova-sidebar-overlay[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.nova-sidebar {
+  transition:
+    width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    border-color 0.24s ease;
+  will-change: width, transform;
+}
+.nova-sidebar-inner {
+  width: 276px;
+  min-width: 276px;
+  transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nova-sidebar[data-state="closed"] .nova-sidebar-inner {
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0);
+}
+@media (min-width: 980px) {
+  .nova-sidebar {
+    width: 258px;
+  }
+  .nova-sidebar[data-state="closed"] {
+    width: 0;
+    border-right-width: 0;
+  }
+  .nova-sidebar-inner {
+    width: 258px;
+    min-width: 258px;
+  }
+}
+@media (max-width: 979px) {
+  .nova-sidebar {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .nova-sidebar[data-state="open"] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .nova-sidebar[data-state="closed"] .nova-sidebar-inner {
+    transform: translate3d(-22px, 0, 0);
+  }
+}
+.nova-menu-btn svg {
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nova-menu-btn[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.nova-menu-btn:active svg {
+  transform: scale(0.88);
+}
+
+/* 侧栏列表项与按钮反馈 */
+.nova-chat-item {
+  animation: nova-slide-left 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s ease,
+    border-color 0.22s ease;
+}
+.nova-chat-item:hover {
+  transform: translate3d(2px, 0, 0);
+}
+.nova-chat-item:active {
+  transform: scale(0.985);
+}
+.nova-chat-item .nova-chat-delete {
+  opacity: 0.55;
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease;
+}
+.nova-chat-item:hover .nova-chat-delete,
+.nova-chat-item:focus-within .nova-chat-delete {
+  opacity: 1;
+}
+.nova-chat-delete:hover {
+  transform: scale(1.12) rotate(4deg);
+}
+.nova-chat-delete:active {
+  transform: scale(0.9);
+}
+.nova-running-dot {
+  animation: nova-pulse-dot 1.35s ease-in-out infinite;
+}
+
+/* 消息：发送、流式回复、工具卡片与折叠 */
+.nova-msg-user { animation: nova-bubble-user 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom right; }
+.nova-msg-assistant { animation: nova-bubble-ai 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom left; }
+.nova-msg-tool { animation: nova-slide-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-msg-error { animation: nova-slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-msg-notice { animation: nova-fade-in 0.3s ease both; }
+.nova-stream-live { animation: nova-bubble-ai 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-stream-live .md { animation: nova-fade-in 0.2s ease both; }
+.nova-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.nova-typing span {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #8ec3ed;
+  animation: nova-typing-dot 1.15s ease-in-out infinite;
+}
+.nova-typing span:nth-child(2) { animation-delay: 0.15s; }
+.nova-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.nova-tool-card {
+  transition:
+    border-color 0.24s ease,
+    background-color 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nova-tool-card:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.nova-tool-head {
+  transition: background-color 0.22s ease;
+}
+.nova-tool-head:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+.nova-tool-chevron {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nova-tool-chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+.nova-approval-panel {
+  animation: nova-slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nova-msg-image {
+  animation: nova-pop-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+}
+.nova-msg-image:hover {
+  transform: scale(1.015);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* 通用折叠容器：grid-template-rows 0fr ↔ 1fr，兼容任意内容高度 */
+.nova-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+.nova-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.nova-collapse > .nova-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 思考过程折叠按钮 */
+.nova-think-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8f9daf;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: color 0.2s ease;
+}
+.nova-think-btn:hover { color: #c3d0e0; }
+.nova-think-arrow {
+  display: inline-block;
+  color: #6f7e92;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nova-think-arrow[data-open="true"] { transform: rotate(90deg); }
+.nova-think .nova-think-body {
+  margin-bottom: 2px;
+}
+
+/* 首页建议卡片 */
+.nova-hero { animation: nova-view-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-hero-chip {
+  animation: nova-slide-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    background-color 0.24s ease;
+}
+.nova-hero-chip:hover {
+  transform: translate3d(0, -3px, 0);
+}
+.nova-hero-chip:active {
+  transform: scale(0.985);
+}
+
+/* 输入区与附件 */
+.nova-composer {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.26s ease,
+    background-color 0.26s ease;
+}
+.nova-composer:focus-within {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.nova-composer textarea {
+  transition: height 0.16s ease;
+}
+.nova-attach-chip {
+  animation: nova-chip-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+.nova-attach-chip:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.nova-attach-chip button {
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.nova-attach-chip button:hover {
+  transform: scale(1.12) rotate(8deg);
+}
+.nova-composer-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.nova-composer-progress[data-running="true"] { opacity: 1; }
+.nova-composer-progress::after {
+  content: '';
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: 999px;
+  background: #8ec3ed;
+  animation: nova-progress-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.nova-send-busy { animation: nova-breathe 1.1s ease-in-out infinite; }
+
+/* 图片预览（Lightbox） */
+.nova-lightbox { animation: nova-lightbox-in 0.24s ease both; }
+.nova-lightbox[data-closing="true"] { animation: nova-lightbox-out 0.18s ease both; }
+.nova-lightbox-img {
+  animation: nova-lightbox-img-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nova-lightbox[data-closing="true"] .nova-lightbox-img {
+  animation: nova-lightbox-img-out 0.18s ease both;
+}
+
+/* 设置弹窗内部页签与表单反馈 */
+.nova-tab-panel {
+  animation: nova-tab-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nova-tab-panel > div > section,
+.nova-tab-panel > div > .rounded-2xl {
+  animation: nova-slide-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nova-tab-panel > div > section:nth-child(2),
+.nova-tab-panel > div > .rounded-2xl:nth-child(2) { animation-delay: 0.04s; }
+.nova-tab-panel > div > section:nth-child(3),
+.nova-tab-panel > div > .rounded-2xl:nth-child(3) { animation-delay: 0.08s; }
+.nova-card-hover {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background-color 0.22s ease;
+}
+.nova-card-hover:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.nova-plugin-card { animation: nova-slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nova-plugin-card:hover { border-color: rgba(255, 255, 255, 0.18); }
+.nova-copy-pop { animation: nova-copy-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* 背景媒体淡入 */
+.nova-bg-media { animation: nova-fade-in 0.5s ease both; }
+
+/* 通知与表单提示 */
+@keyframes nova-toast-slide {
+  from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 移动端安全区与触控优化 */
+@supports (padding: max(0px)) {
+  .nova-composer-safe {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-view-enter,
+  .nova-mode-enter,
+  .nova-tab-enter,
+  .nova-editor-enter,
+  .nova-notice-enter,
+  .nova-inline-enter,
+  .nova-boot-mark,
+  .nova-shutdown-card,
+  .nova-shutdown-mark,
+  .nova-onboarding-point,
+  .nova-onboarding-form,
+  .nova-auth-side-point,
+  .nova-chat-item,
+  .nova-running-dot,
+  .nova-msg-user,
+  .nova-msg-assistant,
+  .nova-msg-tool,
+  .nova-msg-error,
+  .nova-msg-notice,
+  .nova-stream-live,
+  .nova-typing span,
+  .nova-approval-panel,
+  .nova-msg-image,
+  .nova-hero,
+  .nova-hero-chip,
+  .nova-attach-chip,
+  .nova-composer-progress::after,
+  .nova-send-busy,
+  .nova-lightbox,
+  .nova-lightbox-img,
+  .nova-tab-panel,
+  .nova-tab-panel > div > section,
+  .nova-tab-panel > div > .rounded-2xl,
+  .nova-plugin-card,
+  .nova-copy-pop,
+  .nova-bg-media {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .nova-sidebar,
+  .nova-sidebar-inner,
+  .nova-collapse,
+  .nova-composer,
+  .nova-tool-chevron,
+  .nova-think-arrow,
+  .nova-sidebar-overlay {
+    transition-duration: 0.01ms !important;
+  }
+  .nova-composer-progress::after {
+    width: 100%;
+    opacity: 0.6;
+  }
+}

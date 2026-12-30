@@ -1,4 +1,4 @@
-"""系统信息工具（Windows / macOS）。"""
+"""系统信息工具（Windows / macOS / Linux）。"""
 from __future__ import annotations
 
 import ctypes
@@ -54,6 +54,19 @@ def _mac_memory() -> str:
         total = int((r.stdout or "").strip())
         if r.returncode == 0 and total > 0:
             return f"内存：总计 {_gb(total)}"
+    except Exception:
+        pass
+    return ""
+
+
+def _linux_screen_size() -> str:
+    import re as _re
+    try:
+        r = subprocess.run(["xrandr", "--current"], capture_output=True, timeout=3, text=True)
+        if r.returncode == 0:
+            m = _re.search(r"\b(\d{3,5})x(\d{3,5})\+\d+\+\d+\b", r.stdout or "")
+            if m:
+                return f"{m.group(1)}×{m.group(2)}（X11 当前分辨率）"
     except Exception:
         pass
     return ""
@@ -141,6 +154,10 @@ def collect_system_info(ctx: ToolContext | None = None) -> str:
             pass
     elif sys.platform == "darwin":
         scr = _mac_screen_size()
+        if scr:
+            lines.append(f"屏幕：{scr}")
+    else:
+        scr = _linux_screen_size()
         if scr:
             lines.append(f"屏幕：{scr}")
 

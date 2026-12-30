@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -63,7 +64,13 @@ MAC_COMPUTER_DESC = """操控这台 macOS 电脑的屏幕截图、键盘输入�
 首次使用键盘输入或截图时，需要在「系统设置 → 隐私与安全性 → 辅助功能 / 屏幕录制」中授权。
 鼠标移动、点击、拖拽、滚动与窗口级动作暂不支持；需要图形界面操作时先 screenshot 查看，再用 launch 打开应用并通过 key / type 操作。"""
 
-if os.name != "nt":
+LINUX_COMPUTER_DESC = """操控这台 Linux 电脑的屏幕截图、键盘输入、启动应用/文件和剪贴板（当前标准用户权限）。
+支持 action：screenshot / type / key / wait / launch / clipboard_get / clipboard_set。
+键名用 ctrl / alt / shift / super，例如 "ctrl+c"、"ctrl+shift+t"、"alt+tab"；多组快捷键用英文逗号分隔。
+需要系统已安装常用桌面命令行工具：X11 下的 xdotool / xclip（或 xsel）/ scrot 或 ImageMagick，Wayland 下的 wl-copy / wl-paste / grim；缺少时工具会返回明确的安装提示。
+鼠标移动、点击、拖拽、滚动与窗口级动作在 Linux 版暂不支持；需要图形界面操作时先 screenshot 查看，再用 launch 打开应用并通过 key / type 操作。"""
+
+if sys.platform == "darwin":
     COMPUTER_DESC = MAC_COMPUTER_DESC
     _COMPUTER_ACTIONS = ["screenshot", "type", "key", "wait", "launch", "clipboard_get", "clipboard_set"]
     _SHELL_DESC = (
@@ -72,6 +79,15 @@ if os.name != "nt":
         "适合运行脚本、安装依赖、构建项目、调用命令行工具。"
     )
     _SHELL_CMD_DESC = "要执行的 zsh 命令"
+elif os.name != "nt":
+    COMPUTER_DESC = LINUX_COMPUTER_DESC
+    _COMPUTER_ACTIONS = ["screenshot", "type", "key", "wait", "launch", "clipboard_get", "clipboard_set"]
+    _SHELL_DESC = (
+        "在 Linux 上用 bash 执行命令（当前为标准用户，禁止 sudo 提权或修改系统级配置）。"
+        "每次调用都是独立会话，默认工作目录为工作区；返回退出码、标准输出、标准错误。"
+        "适合运行脚本、安装依赖、构建项目、调用命令行工具。"
+    )
+    _SHELL_CMD_DESC = "要执行的 bash 命令"
 else:
     _COMPUTER_ACTIONS = [
         "screenshot", "move", "click", "double_click", "right_click", "middle_click",
@@ -97,8 +113,10 @@ def _register(*specs: ToolSpec) -> None:
 from . import fs_tools, shell_tool, web_tools, system_tools  # noqa: E402
 if os.name == "nt":
     from . import computer_tool as computer_impl  # noqa: E402
-else:
+elif sys.platform == "darwin":
     from . import computer_tool_mac as computer_impl  # noqa: E402
+else:
+    from . import computer_tool_linux as computer_impl  # noqa: E402
 
 _register(
     ToolSpec(
@@ -253,7 +271,7 @@ _register(
     ),
     ToolSpec(
         name="system_info", label="系统信息", icon="cpu", category="system",
-        description=("查看当前系统信息：时间、" + ("Windows" if os.name == "nt" else "macOS") + " 版本、用户与权限、CPU/内存/磁盘、屏幕分辨率、前台窗口、工作目录。"),
+        description=("查看当前系统信息：时间、" + ("Windows" if os.name == "nt" else ("macOS" if sys.platform == "darwin" else "Linux")) + " 版本、用户与权限、CPU/内存/磁盘、屏幕分辨率、前台窗口、工作目录。"),
         parameters={"type": "object", "properties": {}},
         handler=system_tools.system_info,
     ),

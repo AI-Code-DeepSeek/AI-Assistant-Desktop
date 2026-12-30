@@ -116,7 +116,7 @@ export function MainShell(props: Props) {
   const subtitle = running ? runtime?.status || '运行中…' : chat ? `${modelLabel} · 标准用户权限` : '选择或新建一个任务'
 
   return (
-    <div className="relative z-10 flex h-full w-full overflow-hidden">
+    <div className="nova-view-enter relative z-10 flex h-full w-full overflow-hidden">
       <Sidebar
         open={sidebarOpen}
         onClose={onCloseSidebar}
@@ -139,7 +139,7 @@ export function MainShell(props: Props) {
           <GlassButton
             size="lg"
             tint={feel.buttonTint}
-            className="w-12 !px-0"
+            className="nova-menu-btn w-12 !px-0"
             icon={<HugeiconsIcon icon={Menu01Icon} />}
             aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}
             aria-expanded={sidebarOpen}

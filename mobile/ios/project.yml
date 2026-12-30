@@ -1,0 +1,29 @@
+name: AIAssistant
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+targets:
+  AIAssistant:
+    type: application
+    platform: iOS
+    sources:
+      - path: AIAssistant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aicode.aiassistant.mobile
+        PRODUCT_NAME: AIAssistant
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "20000"
+        INFOPLIST_FILE: AIAssistant/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+          SWIFT_COMPILATION_MODE: wholemodule

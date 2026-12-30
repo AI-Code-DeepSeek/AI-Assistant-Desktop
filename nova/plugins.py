@@ -3,7 +3,7 @@
 每个插件是 data/plugins/<id>.json，由用户在「模型与设置 → 自由度」中创建，
 也可以直接往 data/plugins 文件夹里放 JSON 文件。AI Assistant 每次构造请求时都会重新读取，
 因此无需重启服务；插件工具复用 shell 的权限与提权硬拦截，在确认模式下每次调用都需要用户授权。
-命令模板在 Windows 上使用 PowerShell 语法，在 macOS 上使用 zsh 语法。
+命令模板在 Windows 上使用 PowerShell 语法，在 macOS 上使用 zsh 语法，在 Linux 上使用 bash 语法。
 """
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ def _validate_tool(raw: Any, pid: str) -> dict | None:
 
     command = raw.get("command")
     if not isinstance(command, str) or not command.strip():
-        raise ValueError("自定义工具需要填写终端命令模板（Windows 用 PowerShell，macOS 用 zsh）")
+        raise ValueError("自定义工具需要填写终端命令模板（Windows 用 PowerShell，macOS 用 zsh，Linux 用 bash）")
     if len(command) > MAX_COMMAND:
         raise ValueError(f"命令模板过长（上限 {MAX_COMMAND} 字符）")
 

@@ -16,7 +16,7 @@ const POINTS = [
 
 export function Onboarding({ onOnboarded }: Props) {
   return (
-    <div className="nova-scroll relative z-10 h-full overflow-y-auto overflow-x-hidden">
+    <div className="nova-view-enter nova-scroll relative z-10 h-full overflow-y-auto overflow-x-hidden">
       <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-5 py-4 sm:px-8">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
@@ -46,8 +46,12 @@ export function Onboarding({ onOnboarded }: Props) {
             </p>
 
             <div className="mt-6 max-w-[33rem] border-t border-white/10">
-              {POINTS.map((p) => (
-                <div key={p.n} className="flex gap-4 border-b border-white/10 py-2.5">
+              {POINTS.map((p, i) => (
+                <div
+                  key={p.n}
+                  style={{ animationDelay: `${140 + i * 70}ms` }}
+                  className="nova-onboarding-point flex gap-4 border-b border-white/10 py-2.5"
+                >
                   <span className="w-7 shrink-0 pt-0.5 font-mono text-[12px] text-[#7f93a8]">{p.n}</span>
                   <div>
                     <div className="text-[14px] font-semibold text-[#eef2f7]">{p.title}</div>
@@ -61,7 +65,7 @@ export function Onboarding({ onOnboarded }: Props) {
             </p>
           </section>
 
-          <section className="nova-panel rounded-[26px] border p-5 sm:p-6">
+          <section className="nova-onboarding-form nova-panel rounded-[26px] border p-5 sm:p-6">
             <ProviderForm mode="onboarding" onSaved={onOnboarded} />
           </section>
         </div>

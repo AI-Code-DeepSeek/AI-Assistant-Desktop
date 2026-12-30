@@ -1,4 +1,4 @@
-"""HTTP 服务：静态前端、REST API、SSE 事件流。只监听 127.0.0.1。"""
+"""HTTP 服务：静态前端、REST API、SSE 事件流。默认只监听 127.0.0.1，可用 --lan 开启局域网同源访问。"""
 from __future__ import annotations
 
 import getpass
@@ -53,6 +53,7 @@ STATIC_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".json": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
     ".woff2": "font/woff2",
 }
 
@@ -147,13 +148,19 @@ class Handler(BaseHTTPRequestHandler):
         self._auth_account = srv.auth.verify_session(self._request_token())
         return self._auth_account
 
-    @staticmethod
-    def _is_public_path(method: str, path: str) -> bool:
+    def _is_public_path(self, method: str, path: str) -> bool:
         if path in ("/api/ping", "/api/auth/status", "/api/auth/setup", "/api/auth/login",
                     "/api/auth/forgot/send-code", "/api/auth/forgot/reset"):
             return True
         if method == "POST" and path == "/api/shutdown":
-            return True
+            # 本机回环调用（桌面端「彻底退出」/ 烟测脚本）无需登录；
+            # 局域网来源必须已登录，避免同一网络内的未授权设备远程停掉服务。
+            if auth.auth_disabled_for_tests():
+                return True
+            try:
+                return self.client_address[0] in ("127.0.0.1", "::1")
+            except Exception:
+                return False
         return False
 
     # ------------------------------------------------------------------ #
@@ -164,10 +171,21 @@ class Handler(BaseHTTPRequestHandler):
         if not origin:
             return True
         try:
-            host = urllib.parse.urlparse(origin).hostname or ""
+            host = (urllib.parse.urlparse(origin).hostname or "").lower()
         except Exception:
             host = ""
-        return host in ("127.0.0.1", "localhost", "::1")
+        if host in ("127.0.0.1", "localhost", "::1"):
+            return True
+        # 局域网 / 移动端适配：仅允许与本次请求 Host 完全同源的页面发起写请求，
+        # 防止任意外部网站跨站调用本机或局域网内的 AI Assistant。
+        host_header = (self.headers.get("Host") or "").strip().lower()
+        request_host = ""
+        if host_header:
+            try:
+                request_host = (urllib.parse.urlsplit("//" + host_header).hostname or "").lower()
+            except Exception:
+                request_host = ""
+        return bool(host and request_host and host == request_host)
 
     def _read_json(self) -> dict:
         raw = getattr(self, "_raw_body", b"")
@@ -598,6 +616,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/favicon.svg", "/favicon.ico"):
             self._serve_static("favicon.svg")
+            return
+        if path in ("/manifest.webmanifest", "/sw.js", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"):
+            self._serve_static(path.lstrip("/"))
             return
         if path == "/api/ping":
             self._send_json({"ok": True, "app": "nova", "version": __version__, "port": srv.port, "account_id": srv.auth._windows.get("account_id")})

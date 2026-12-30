@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Assistant</string>
+    <string name="connect_title">AI Assistant</string>
+    <string name="connect_subtitle">连接运行 AI Assistant 的电脑</string>
+    <string name="url_hint">http://192.168.1.10:8765</string>
+    <string name="connect_button">连接</string>
+    <string name="connect_help">在电脑端用 --lan 启动 AI Assistant 后，输入电脑屏幕上显示的局域网地址。连接后仍需输入该电脑系统账号对应的 AI Assistant 密码。</string>
+    <string name="invalid_url">请输入有效的地址，例如 http://192.168.1.10:8765</string>
+    <string name="connect_failed">无法连接。请确认电脑与手机在同一局域网、电脑端已用 --lan 启动，且地址与端口正确。</string>
+    <string name="chooser_title">选择文件</string>
+    <string name="back_to_connect">返回连接页</string>
+</resources>

@@ -37,7 +37,7 @@ function Notice({ kind, children }: { kind: 'error' | 'info' | 'warn' | 'ok'; ch
         : kind === 'ok'
           ? 'border-[#3f6d8e]/60 bg-[#13334a]/35 text-[#b6d4ea]'
           : 'border-white/10 bg-white/5 text-[#9aa8ba]'
-  return <div className={`rounded-xl border px-3.5 py-2.5 text-[12px] leading-relaxed ${cls}`}>{children}</div>
+  return <div className={`nova-notice-enter rounded-xl border px-3.5 py-2.5 text-[12px] leading-relaxed ${cls}`}>{children}</div>
 }
 
 export function NovaAccountPanel({ account, state, refreshState, onLogout }: Props) {
@@ -322,6 +322,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
             {profileDirty && (
               <GlassButton
                 size="md"
+                className="nova-inline-enter"
                 disabled={profileBusy}
                 onClick={() => {
                   setUsername(account.username || '')
@@ -349,7 +350,8 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
           改密码必须先通过以下三种方式之一：输入旧密码、绑定邮箱验证码、或绑定中国大陆手机号验证码。修改成功后旧登录状态全部失效。
         </p>
 
-        {pwOpen && (
+        <div className="nova-collapse" data-open={pwOpen ? 'true' : 'false'}>
+          <div className="nova-collapse-inner">
           <div className="mt-3.5 flex flex-col gap-3 border-t border-white/8 pt-3.5">
             <GlassTabs
               aria-label="修改密码验证方式"
@@ -378,7 +380,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
             )}
 
             {pwMethod === 'password' ? (
-              <label className="flex min-w-0 flex-col gap-1.5">
+              <label key="password" className="nova-mode-enter flex min-w-0 flex-col gap-1.5">
                 <span className="text-[12.5px] font-medium text-[#dfe6ef]">旧密码</span>
                 <GlassInput
                   {...inputProps}
@@ -392,7 +394,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
                 />
               </label>
             ) : (
-              <>
+              <div key={pwMethod} className="nova-mode-enter flex flex-col gap-3">
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="flex min-w-[12rem] flex-1 flex-col gap-1.5">
                     <span className="text-[12.5px] font-medium text-[#dfe6ef]">{methodLabel}验证码</span>
@@ -426,7 +428,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
                     ? `真实邮件发送需在账号数据目录配置 auth_mail.json：${dataDir}\\auth_mail.json（SMTP 服务器与授权码，示例见《使用教程.md》）。`
                     : `短信不会默认开通：需在账号数据目录配置 auth_sms.json：${dataDir}\\auth_sms.json，将验证码请求转发给你选择的中国大陆短信网关（可能产生费用）。`}
                 </p>
-              </>
+              </div>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -475,7 +477,8 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
               </GlassButton>
             </div>
           </div>
-        )}
+          </div>
+        </div>
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-[#7f8da0]">
           忘记 AI Assistant 密码时，在登录页点「忘记密码」，用绑定邮箱（或已配置短信网关的绑定手机号）验证码重置密码。账号数据目录：{dataDir}

@@ -80,14 +80,16 @@ export function Composer({
   const canSend = text.trim().length > 0 || attachments.length > 0
 
   return (
-    <div className="px-3 pb-3 pt-1 sm:px-6 sm:pb-4">
-      <div className="nova-composer rounded-[24px] border p-3">
+    <div className="nova-composer-safe px-3 pb-3 pt-1 sm:px-6 sm:pb-4">
+      <div className="nova-composer rounded-[24px] border p-3" data-running={running ? 'true' : 'false'}>
+        <div className="nova-composer-progress" data-running={running ? 'true' : 'false'} aria-hidden="true" />
         {attachments.length > 0 && (
           <div className="mb-2.5 flex flex-wrap gap-2">
             {attachments.map((a, i) => (
               <div
                 key={`${a.name}-${i}`}
-                className="inline-flex max-w-[240px] items-center gap-2 rounded-xl border border-white/10 bg-[#0b1119]/70 py-1 pr-1.5 pl-1 text-[12.5px] text-[#cbd6e3]"
+                style={{ animationDelay: `${Math.min(i, 6) * 28}ms` }}
+                className="nova-attach-chip inline-flex max-w-[240px] items-center gap-2 rounded-xl border border-white/10 bg-[#0b1119]/70 py-1 pr-1.5 pl-1 text-[12.5px] text-[#cbd6e3]"
               >
                 {a.kind === 'image' && a.preview ? (
                   <img src={a.preview} alt="" className="size-7 shrink-0 rounded-lg object-cover" />
@@ -151,7 +153,7 @@ export function Composer({
             <GlassButton
               size="md"
               tint={feel.buttonTint}
-              className="w-10 !px-0"
+              className="nova-send-busy w-10 !px-0"
               icon={<HugeiconsIcon icon={SquareStopIcon} />}
               aria-label="停止生成"
               onClick={() => void onStop()}
@@ -160,7 +162,7 @@ export function Composer({
             <GlassButton
               size="md"
               material="tinted"
-              className={`w-10 !px-0 ${ACCENT_TINT}`}
+              className={`w-10 !px-0 ${ACCENT_TINT} ${busy ? 'nova-send-busy' : ''}`}
               icon={<HugeiconsIcon icon={ArrowUp01Icon} />}
               aria-label="发送消息"
               disabled={busy || !canSend}

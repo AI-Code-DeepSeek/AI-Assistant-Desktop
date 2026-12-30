@@ -25,7 +25,7 @@ function Notice({ kind, children }: { kind: 'error' | 'info' | 'warn' | 'ok'; ch
         : kind === 'ok'
           ? 'border-[#3f6d8e]/60 bg-[#13334a]/35 text-[#b6d4ea]'
           : 'border-white/10 bg-white/5 text-[#9aa8ba]'
-  return <div className={`rounded-xl border px-3.5 py-3 text-[12.5px] leading-relaxed ${cls}`}>{children}</div>
+  return <div className={`nova-notice-enter rounded-xl border px-3.5 py-3 text-[12.5px] leading-relaxed ${cls}`}>{children}</div>
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -196,7 +196,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
   ]
 
   return (
-    <div className="nova-scroll relative z-10 h-full overflow-x-hidden overflow-y-auto">
+    <div className="nova-view-enter nova-scroll relative z-10 h-full overflow-x-hidden overflow-y-auto">
       <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-5 py-4 sm:px-8">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
@@ -225,8 +225,12 @@ export function AuthScreen({ status, onAuthed }: Props) {
               下载或安装包本身不会上传账号信息；AI Assistant 在首次启动时读取当前电脑账号并绑定，每个系统用户拥有独立的聊天、密钥、插件与设置。
             </p>
             <div className="mt-5 max-w-[33rem] border-t border-white/10">
-              {sidePoints.map((p) => (
-                <div key={p.n} className="flex gap-4 border-b border-white/10 py-2.5">
+              {sidePoints.map((p, i) => (
+                <div
+                  key={p.n}
+                  style={{ animationDelay: `${120 + i * 70}ms` }}
+                  className="nova-auth-side-point flex gap-4 border-b border-white/10 py-2.5"
+                >
                   <span className="w-7 shrink-0 pt-0.5 font-mono text-[12px] text-[#7f93a8]">{p.n}</span>
                   <div>
                     <div className="text-[14px] font-semibold text-[#eef2f7]">{p.title}</div>
@@ -242,7 +246,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
 
           <section className="nova-panel rounded-[26px] border p-5 sm:p-6">
             {mode === 'setup' && (
-              <form className="flex flex-col gap-3.5" onSubmit={submitSetup} noValidate>
+              <form key="setup" className="nova-mode-enter flex flex-col gap-3.5" onSubmit={submitSetup} noValidate>
                 <div>
                   <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">为当前电脑账号创建 AI Assistant 账号</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[#93a0b2]">
@@ -341,7 +345,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
             )}
 
             {mode === 'login' && (
-              <form className="flex flex-col gap-4" onSubmit={submitLogin} noValidate>
+              <form key="login" className="nova-mode-enter flex flex-col gap-4" onSubmit={submitLogin} noValidate>
                 <div>
                   <h2 className="text-[21px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">输入 AI Assistant 密码</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[#93a0b2]">
@@ -393,7 +397,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
             )}
 
             {mode === 'forgot' && (
-              <form className="flex flex-col gap-3.5" onSubmit={submitReset} noValidate>
+              <form key="forgot" className="nova-mode-enter flex flex-col gap-3.5" onSubmit={submitReset} noValidate>
                 <div>
                   <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">找回 AI Assistant 密码</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[#93a0b2]">

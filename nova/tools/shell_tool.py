@@ -63,7 +63,12 @@ def _posix_shell_exe() -> str:
         for cand in ("/bin/zsh", "/bin/bash", "/bin/sh"):
             if Path(cand).exists():
                 return cand
-    return shutil.which("zsh") or shutil.which("bash") or "/bin/sh"
+    else:
+        # Linux 默认 bash，其次 sh，最后才尝试 zsh
+        for cand in ("/bin/bash", "/usr/bin/bash", "/bin/sh"):
+            if Path(cand).exists():
+                return cand
+    return shutil.which("bash") or shutil.which("zsh") or "/bin/sh"
 
 
 def _kill_tree(proc: subprocess.Popen, posix_session: bool) -> None:

@@ -417,7 +417,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
           <div>
             <div className="text-[13px] font-medium text-[#dfe6ef]">插件</div>
             <p className="mt-0.5 max-w-[30rem] text-[11.5px] leading-relaxed text-[#8492a5]">
-              万物皆插件：每个插件都可以携带提示词、并注册一个终端工具（Windows PowerShell / macOS zsh）。也可以直接把 JSON 文件放进
+              万物皆插件：每个插件都可以携带提示词、并注册一个终端工具（Windows PowerShell / macOS zsh / Linux bash）。也可以直接把 JSON 文件放进
               data/plugins，AI Assistant 无需重启就会读取。
             </p>
           </div>
@@ -442,7 +442,8 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
         {plugins.map((p) => (
           <div
             key={p.id}
-            className={`flex flex-col gap-2 rounded-xl border px-3 py-2.5 ${
+            style={{ animationDelay: `${Math.min(plugins.indexOf(p), 10) * 24}ms` }}
+            className={`nova-plugin-card nova-card-hover flex flex-col gap-2 rounded-xl border px-3 py-2.5 ${
               p.enabled ? 'border-white/10 bg-[#0a0f16]/35' : 'border-white/6 bg-[#0a0f16]/20 opacity-75'
             }`}
           >
@@ -498,7 +499,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
         ))}
 
         {draft && (
-          <div className="flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5">
+          <div key={draft.id || 'new-plugin'} className="nova-editor-enter flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5">
             <div className="text-[13px] font-medium text-[#e7eef7]">
               {draft.isNew ? '新建插件' : `编辑插件「${draft.name || draft.id}」`}
             </div>
@@ -579,7 +580,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
             </div>
 
             {draft.hasTool && (
-              <div className="flex flex-col gap-3">
+              <div className="nova-inline-enter flex flex-col gap-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="工具名（模型调用名，小写字母/数字/_）">
                     <GlassInput
@@ -645,7 +646,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
                     onChange={(e) => updateDraft({ toolParams: e.target.value })}
                   />
                 </Field>
-                <Field label="终端命令模板（Windows PowerShell / macOS zsh）">
+                <Field label="终端命令模板（Windows PowerShell / macOS zsh / Linux bash）">
                   <textarea
                     aria-label="终端命令模板"
                     className={`${TEXTAREA_CLASS} font-mono text-[12px]`}
@@ -658,7 +659,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
                 </Field>
                 <p className="text-[11.5px] leading-relaxed text-[#7f8da0]">
                   用 <span className="font-mono text-[#cbd6e3]">{'{{参数名}}'}</span>{' '}
-                  插入参数；占位符会自动变成对应平台的安全字面量（Windows PowerShell 单引号转义，macOS zsh 用 shlex 引号），数字与布尔值按字面量输出，
+                  插入参数；占位符会自动变成对应平台的安全字面量（Windows PowerShell 单引号转义，macOS 与 Linux 用 shlex 引号），数字与布尔值按字面量输出，
                   所以外面不要再包一层引号。命令以当前标准用户运行，提权与系统级修改仍会被硬拦截。
                 </p>
               </div>

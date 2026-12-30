@@ -1,10 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for AI Assistant 1.0.0 (Windows onefile EXE / macOS .app)."""
+"""PyInstaller spec for AI Assistant 2.0.0 (Windows EXE / Linux binary / macOS .app)."""
 import sys
 from pathlib import Path
 
 PROJECT = Path(SPECPATH).resolve().parent
 IS_MAC = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
+
+# 图标属于构建产物：统一从已入库的 assets/icon.png 生成，保证 Web PWA 与 Linux .deb 图标齐全。
+sys.path.insert(0, str(PROJECT / "packaging"))
+try:
+    import prepare_icons
+    prepare_icons.generate(["web", "assets"])
+except Exception as _icon_err:  # 图标生成失败不阻塞内核构建（仅在缺少 Pillow 时提示）
+    print(f"[ai-assistant.spec] prepare_icons skipped: {_icon_err}")
 
 icon_file = PROJECT / "assets" / ("ai-assistant.icns" if IS_MAC else "ai-assistant.ico")
 
@@ -71,10 +80,10 @@ if IS_MAC:
         name="AI Assistant.app",
         icon=str(icon_file),
         bundle_identifier="com.aicode.aiassistant",
-        version="1.0.0",
+        version="2.0.0",
         info_plist={
-            "CFBundleShortVersionString": "1.0.0",
-            "CFBundleVersion": "1.0.0",
+            "CFBundleShortVersionString": "2.0.0",
+            "CFBundleVersion": "2.0.0",
             "CFBundleDisplayName": "AI Assistant",
             "LSMinimumSystemVersion": "11.0",
             "LSUIElement": True,
@@ -82,6 +91,26 @@ if IS_MAC:
             "NSAppleEventsUsageDescription": "AI Assistant 需要控制 System Events 来模拟键盘输入（仅在你授权后使用）。",
             "CFBundleDevelopmentRegion": "zh_CN",
         },
+    )
+elif IS_LINUX:
+    # Linux：单文件 ELF，双击或在终端执行 ./AI-Assistant 即可运行。
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name="ai-assistant",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
     )
 else:
     exe = EXE(

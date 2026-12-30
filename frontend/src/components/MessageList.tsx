@@ -40,6 +40,36 @@ function NovaAvatar() {
   )
 }
 
+function ThinkingBlock({
+  text,
+  defaultOpen = false,
+}: {
+  text: string
+  defaultOpen?: boolean
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="nova-think mb-2">
+      <button
+        type="button"
+        className="nova-think-btn"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="nova-think-arrow" data-open={open ? 'true' : 'false'}>
+          ▸
+        </span>
+        <span>思考过程</span>
+      </button>
+      <div className="nova-collapse" data-open={open ? 'true' : 'false'}>
+        <div className="nova-collapse-inner">
+          <div className="nova-think-body">{text}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ToolCard({
   m,
   label,
@@ -75,12 +105,12 @@ function ToolCard({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f16]/55">
+    <div className="nova-msg-tool nova-tool-card overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f16]/55">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left"
+        className="nova-tool-head flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left"
       >
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[12px] font-medium text-[#c5d2e2]">
           {glyph}
@@ -92,11 +122,13 @@ function ToolCard({
         <span className={`shrink-0 text-[12px] font-medium ${STATUS_COLOR[st] || 'text-[#93a1b3]'}`}>
           {STATUS_TEXT[st] || st}
         </span>
-        <span className="w-3 shrink-0 text-center text-[11px] text-[#7c8a9c]">{open ? '▾' : '▸'}</span>
+        <span className="nova-tool-chevron w-3 shrink-0 text-center text-[11px] text-[#7c8a9c]" data-open={open ? 'true' : 'false'}>
+          ▸
+        </span>
       </button>
 
       {st === 'waiting_approval' && (
-        <div className="mx-3.5 mb-3 rounded-xl border border-[#6b5a2e]/55 bg-[#17130a]/70 p-3.5">
+        <div className="nova-approval-panel mx-3.5 mb-3 rounded-xl border border-[#6b5a2e]/55 bg-[#17130a]/70 p-3.5">
           <div className="text-[13px] font-medium text-[#ead8b4]">
             需要你的授权：{m.approval_reason || '敏感操作'}
           </div>
@@ -127,32 +159,35 @@ function ToolCard({
             data-zoom={`/api/${m.image}`}
             loading="lazy"
             alt="屏幕截图"
-            className="max-h-64 max-w-full cursor-pointer rounded-xl border border-white/10 object-contain"
+            onClick={() => onZoom(`/api/${m.image}`)}
+            className="nova-msg-image max-h-64 max-w-full cursor-pointer rounded-xl border border-white/10 object-contain"
           />
         </div>
       )}
 
-      {open && (
-        <div className="border-t border-white/8 px-3.5 py-3">
-          <div className="text-[11.5px] font-medium tracking-[0.04em] text-[#8593a6]">参数</div>
-          <pre className="nova-scroll mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/8 bg-[#070b10]/70 p-3 font-mono text-[12px] leading-relaxed text-[#cbd6e3]">
-            {JSON.stringify(m.args || {}, null, 2)}
-          </pre>
-          {m.output && (
-            <>
-              <div className="mt-3 text-[11.5px] font-medium tracking-[0.04em] text-[#8593a6]">输出</div>
-              <pre className="nova-scroll mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/8 bg-[#070b10]/70 p-3 font-mono text-[12px] leading-relaxed text-[#cbd6e3]">
-                {m.output}
-              </pre>
-            </>
-          )}
-          <div className="mt-2.5 text-[11.5px] text-[#7b899c]">
-            {m.duration_ms ? `${m.duration_ms} ms · ` : ''}
-            {label}
-            {toolName && toolName !== label ? ` · ${toolName}` : ''}
+      <div className="nova-collapse" data-open={open ? 'true' : 'false'}>
+        <div className="nova-collapse-inner">
+          <div className="border-t border-white/8 px-3.5 py-3">
+            <div className="text-[11.5px] font-medium tracking-[0.04em] text-[#8593a6]">参数</div>
+            <pre className="nova-scroll mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/8 bg-[#070b10]/70 p-3 font-mono text-[12px] leading-relaxed text-[#cbd6e3]">
+              {JSON.stringify(m.args || {}, null, 2)}
+            </pre>
+            {m.output && (
+              <>
+                <div className="mt-3 text-[11.5px] font-medium tracking-[0.04em] text-[#8593a6]">输出</div>
+                <pre className="nova-scroll mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/8 bg-[#070b10]/70 p-3 font-mono text-[12px] leading-relaxed text-[#cbd6e3]">
+                  {m.output}
+                </pre>
+              </>
+            )}
+            <div className="mt-2.5 text-[11.5px] text-[#7b899c]">
+              {m.duration_ms ? `${m.duration_ms} ms · ` : ''}
+              {label}
+              {toolName && toolName !== label ? ` · ${toolName}` : ''}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -175,8 +210,8 @@ function RecordView({
   if (m.kind === 'user') {
     const imgs = (m.attachments || []).filter((a) => a.kind === 'image' && a.path && !String(a.path).startsWith('data:'))
     return (
-      <div className="flex flex-col items-end gap-1.5">
-        <div className="max-w-[86%] rounded-[20px] border border-white/10 bg-[#111a26]/68 px-4 py-3">
+      <div className="nova-msg-user flex flex-col items-end gap-1.5">
+        <div className="max-w-[86%] rounded-[20px] border border-white/10 bg-[#111a26]/68 px-4 py-3 transition-[border-color,background-color] duration-300 hover:border-white/20">
           <div className="md" dangerouslySetInnerHTML={{ __html: md(m.text || '') }} />
           {imgs.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -187,7 +222,7 @@ function RecordView({
                   data-zoom={`/api/${a.path}`}
                   alt={a.name || '图片'}
                   loading="lazy"
-                  className="max-h-52 max-w-[240px] cursor-pointer rounded-xl border border-white/10 object-cover"
+                  className="nova-msg-image max-h-52 max-w-[240px] cursor-pointer rounded-xl border border-white/10 object-cover"
                 />
               ))}
             </div>
@@ -200,15 +235,10 @@ function RecordView({
 
   if (m.kind === 'assistant') {
     return (
-      <div className="flex items-start gap-3">
+      <div className="nova-msg-assistant flex items-start gap-3">
         <NovaAvatar />
         <div className="min-w-0 flex-1">
-          {m.reasoning && (
-            <details className="nova-think mb-2">
-              <summary>思考过程</summary>
-              <div className="nova-think-body">{m.reasoning}</div>
-            </details>
-          )}
+          {m.reasoning && <ThinkingBlock text={m.reasoning} />}
           {m.content && (
             <div className="rounded-[20px] border border-white/10 bg-[#0b121b]/62 px-4 py-3">
               <div className="md" dangerouslySetInnerHTML={{ __html: md(m.content) }} />
@@ -243,7 +273,7 @@ function RecordView({
 
   if (m.kind === 'error') {
     return (
-      <div className="flex items-start gap-2.5 rounded-2xl border border-[#7f4444]/50 bg-[#1d1113]/70 px-4 py-3">
+      <div className="nova-msg-error flex items-start gap-2.5 rounded-2xl border border-[#7f4444]/50 bg-[#1d1113]/70 px-4 py-3">
         <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-[#c78c8c]/40 text-[12px] font-semibold text-[#e7b0b0]">
           !
         </span>
@@ -253,7 +283,7 @@ function RecordView({
   }
 
   if (m.kind === 'notice') {
-    return <div className="py-1 text-center text-[12.5px] text-[#8391a4]">{m.text || ''}</div>
+    return <div className="nova-msg-notice py-1 text-center text-[12.5px] text-[#8391a4]">{m.text || ''}</div>
   }
 
   return null
@@ -313,8 +343,14 @@ export function MessageList({
         try {
           await navigator.clipboard.writeText(text)
           copy.textContent = '已复制'
+          copy.classList.remove('nova-copy-pop')
+          void copy.offsetWidth
+          copy.classList.add('nova-copy-pop')
           window.setTimeout(() => {
-            if (copy.isConnected) copy.textContent = '复制'
+            if (copy.isConnected) {
+              copy.textContent = '复制'
+              copy.classList.remove('nova-copy-pop')
+            }
           }, 1300)
         } catch {
           toast.error('复制失败')
@@ -338,7 +374,7 @@ export function MessageList({
       className="nova-scroll min-h-0 flex-1 overflow-y-auto"
     >
       {showHero ? (
-        <div className="mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center px-5 py-8 sm:px-8">
+        <div className="nova-hero mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center px-5 py-8 sm:px-8">
           <div className="mb-4 flex size-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#eef3f9]">
             <BrandMark size={22} />
           </div>
@@ -353,8 +389,9 @@ export function MessageList({
               <button
                 key={c.title}
                 type="button"
+                style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
                 onClick={() => onHeroPick(c.prompt)}
-                className="flex cursor-pointer items-start gap-3.5 rounded-2xl border border-white/12 bg-[#0b1119]/55 px-4 py-3.5 text-left hover:border-white/25 hover:bg-[#111a26]/65"
+                className="nova-hero-chip flex cursor-pointer items-start gap-3.5 rounded-2xl border border-white/12 bg-[#0b1119]/55 px-4 py-3.5 text-left hover:border-white/25 hover:bg-[#111a26]/65"
               >
                 <span className="pt-0.5 font-mono text-[11.5px] text-[#7f93a8]">{String(i + 1).padStart(2, '0')}</span>
                 <span className="min-w-0">
@@ -380,23 +417,32 @@ export function MessageList({
           ))}
 
           {runtime && (
-            <div className="flex items-start gap-3">
+            <div className="nova-stream-live flex items-start gap-3">
               <NovaAvatar />
               <div className="min-w-0 flex-1">
-                {draft.reasoning && (
-                  <details className="nova-think mb-2" open={!draft.text}>
-                    <summary>思考过程</summary>
-                    <div className="nova-think-body">{draft.reasoning}</div>
-                  </details>
-                )}
-                <div className="rounded-[20px] border border-white/10 bg-[#0b121b]/62 px-4 py-3">
+                {draft.reasoning && <ThinkingBlock text={draft.reasoning} defaultOpen={!draft.text} />}
+                <div className="rounded-[20px] border border-white/10 bg-[#0b121b]/62 px-4 py-3 transition-[border-color] duration-500">
                   {draft.text ? (
                     <div className="md" dangerouslySetInnerHTML={{ __html: md(draft.text) }} />
                   ) : (
-                    <span className="text-[14px] text-[#8ea0b5]">正在生成…</span>
+                    <span className="inline-flex items-center text-[14px] text-[#8ea0b5]">
+                      正在生成
+                      <span className="nova-typing" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    </span>
                   )}
                 </div>
-                <div className="mt-1.5 pl-1 text-[11.5px] text-[#8594a8]">{runtime.status || '正在思考…'}</div>
+                <div className="mt-1.5 pl-1 text-[11.5px] text-[#8594a8]">
+                  {runtime.status || '正在思考…'}
+                  <span className="nova-typing" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </div>
               </div>
             </div>
           )}

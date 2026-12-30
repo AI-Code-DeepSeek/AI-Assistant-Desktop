@@ -12,6 +12,7 @@ import {
 } from '@/components/liquid-glass/glass-dialog'
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Backdrop } from '@/components/Backdrop'
+import { BrandMark } from '@/components/BrandMark'
 import { AuthScreen } from '@/components/AuthScreen'
 import { Lightbox } from '@/components/Lightbox'
 import { MainShell } from '@/components/MainShell'
@@ -38,9 +39,9 @@ type View = 'loading' | 'auth' | 'onboarding' | 'main'
 
 function BootScreen({ error }: { error: string | null }) {
   return (
-    <div className="relative z-10 flex h-full items-center justify-center px-6">
+    <div className="nova-view-enter relative z-10 flex h-full items-center justify-center px-6">
       {error ? (
-        <div className="nova-panel w-full max-w-[540px] rounded-2xl border p-6">
+        <div className="nova-notice-enter nova-panel w-full max-w-[540px] rounded-2xl border p-6">
           <div className="text-[16px] font-semibold text-[#f1f5f9]">AI Assistant 启动失败</div>
           <p className="mt-2 text-[13.5px] leading-relaxed text-[#b3c0d1]">启动失败：{error}</p>
           <p className="mt-2 text-[13px] leading-relaxed text-[#8492a5]">
@@ -48,7 +49,19 @@ function BootScreen({ error }: { error: string | null }) {
           </p>
         </div>
       ) : (
-        <div className="text-[13.5px] text-[#8e9cae]">正在启动 AI Assistant…</div>
+        <div className="nova-boot-text flex flex-col items-center gap-4">
+          <span className="nova-boot-mark flex size-14 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#eef3f9]">
+            <BrandMark size={27} />
+          </span>
+          <span className="inline-flex items-center text-[13.5px] text-[#8e9cae]">
+            正在启动 AI Assistant
+            <span className="nova-typing" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </span>
+        </div>
       )}
     </div>
   )

@@ -354,7 +354,7 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
           onValueChange={(v) => setApiKey(String(v ?? ''))}
         />
         <p className="text-[12px] leading-relaxed text-[#8492a5]">
-          Key 经系统安全加密（Windows DPAPI / macOS AES-256-GCM）后只保存本机，不回显、不上传。
+          Key 经系统安全加密（Windows DPAPI / macOS 与 Linux AES-256-GCM）后只保存本机，不回显、不上传。
         </p>
       </div>
 
@@ -440,7 +440,7 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
       </div>
 
       {msg.text && (
-        <div className={`text-[13px] leading-relaxed ${MSG_COLOR[msg.kind]}`} role="status" aria-live="polite">
+        <div key={msg.text} className={`nova-notice-enter text-[13px] leading-relaxed ${MSG_COLOR[msg.kind]}`} role="status" aria-live="polite">
           {msg.text}
         </div>
       )}

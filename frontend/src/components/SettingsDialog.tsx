@@ -435,6 +435,7 @@ export function SettingsDialog({
         />
 
         <div className="nova-scroll min-h-0 max-h-[62vh] overflow-x-hidden overflow-y-auto pr-2.5">
+          <div key={tab} className="nova-tab-panel">
           {tab === 'account' && (() => {
             const p = accountProvider
             const accountPanel = state.account ? (
@@ -1046,7 +1047,7 @@ export function SettingsDialog({
                 <div>
                   <div className="text-[15px] font-semibold text-[#f1f5f9]">AI Assistant {state.version}</div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[#93a1b3]">
-                    运行在你这台电脑上的自控 AI Agent（支持 Windows 与 macOS）。不内置任何模型，所有模型请求只发往你自己配置的提供商接口。
+                    运行在你这台电脑上的自控 AI Agent（支持 Windows、macOS 与 Linux，Android / iOS 可连接使用）。不内置任何模型，所有模型请求只发往你自己配置的提供商接口。
                     <br />
                     AI Assistant 以当前标准用户权限运行，不请求管理员提权；文件、终端、网页与系统操作全部在本机完成。
                   </p>
@@ -1095,10 +1096,11 @@ export function SettingsDialog({
               </div>
 
               <p className="text-[12px] leading-relaxed text-[#7f8da0]">
-                API Key 经系统安全加密（Windows DPAPI / macOS AES-256-GCM）后只保存在本机账号目录的 providers.json；聊天记录也只保存在本机。
+                API Key 经系统安全加密（Windows DPAPI / macOS 与 Linux AES-256-GCM）后只保存在本机账号目录的 providers.json；聊天记录也只保存在本机。
               </p>
             </div>
           )}
+          </div>
         </div>
 
         <GlassDialogFooter>

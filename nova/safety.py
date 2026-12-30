@@ -49,6 +49,11 @@ _ADMIN_BLOCKS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\bdiskutil\s+(erase\w*|partition\w*|reformat\w*|secureErase\w*|zeroDisk|randomDisk|apfs\s+deleteContainer)\b"), "磁盘格式化/擦除"),
     (re.compile(r"(?i)\bdscl\b[^\r\n]*?-passwd\b"), "修改 macOS 账户密码"),
     (re.compile(r"(?i)\bsystemsetup\b[^\r\n]*?-(createuser|deleteuser|adminUser|autologin)\b"), "修改 macOS 系统账户设置"),
+    # Linux 系统级配置 / 账户安全
+    (re.compile(r"(?i)\bsystemctl\s+(start|stop|restart|reload|enable|disable|mask|unmask|daemon-reload)\b"), "修改 Linux 系统服务"),
+    (re.compile(r"(?i)\b(mount|umount|swapon|swapoff)\b"), "挂载/卸载文件系统或交换分区"),
+    (re.compile(r"(?i)\b(usermod|useradd|userdel|groupadd|groupdel|visudo|chpasswd)\b"), "管理系统账户/权限"),
+    (re.compile(r"(?i)\b(apt|apt-get|dnf|yum|pacman|zypper)\s+(install|remove|purge|upgrade|update)\b"), "安装/卸载系统级软件包"),
 ]
 
 

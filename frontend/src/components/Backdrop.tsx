@@ -31,7 +31,7 @@ export function Backdrop({ background }: { background?: BackgroundSetting }) {
           alt=""
           draggable={false}
           onError={() => setFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover select-none"
+          className="nova-bg-media absolute inset-0 h-full w-full object-cover select-none"
         />
       )}
       {src && kind === 'video' && (
@@ -45,7 +45,7 @@ export function Backdrop({ background }: { background?: BackgroundSetting }) {
           preload="auto"
           disablePictureInPicture
           onError={() => setFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover"
+          className="nova-bg-media absolute inset-0 h-full w-full object-cover"
         />
       )}
 
