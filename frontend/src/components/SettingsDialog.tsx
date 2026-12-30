@@ -122,8 +122,7 @@ export function SettingsDialog({
   const feel = buildGlassFeel(touch)
 
   const [maxSteps, setMaxSteps] = useState('40')
-  const [temp, setTemp] = useState('')
-  const [anthMax, setAnthMax] = useState('8192')
+  const [contextWindow, setContextWindow] = useState('128000')
   const [shotSide, setShotSide] = useState('1600')
   const [workspace, setWorkspace] = useState('')
   const [sysProxy, setSysProxy] = useState(true)
@@ -164,8 +163,7 @@ export function SettingsDialog({
 
   function fillAdvanced(s: Settings) {
     setMaxSteps(String(s.max_steps ?? 40))
-    setTemp(s.temperature === null || s.temperature === undefined ? '' : String(s.temperature))
-    setAnthMax(String(s.anthropic_max_tokens ?? 8192))
+    setContextWindow(String(s.context_window ?? 128000))
     setShotSide(String(s.screenshot_max_side ?? 1600))
     setWorkspace(s.workspace_dir ?? '')
     setSysProxy(s.use_system_proxy !== false)
@@ -353,19 +351,9 @@ export function SettingsDialog({
       const n = Number(v)
       return Number.isFinite(n) && v.trim() !== '' ? n : fallback
     }
-    let temperature: number | null = null
-    if (temp.trim() !== '') {
-      const t = Number(temp)
-      if (!Number.isFinite(t)) {
-        setAdvMsg({ text: '采样温度必须是数字，或留空使用模型默认值', kind: 'err' })
-        return
-      }
-      temperature = t
-    }
     const body = {
       max_steps: numOr(maxSteps, 40),
-      temperature,
-      anthropic_max_tokens: numOr(anthMax, 8192),
+      context_window: numOr(contextWindow, 128000),
       screenshot_max_side: numOr(shotSide, 1600),
       workspace_dir: workspace.trim(),
       use_system_proxy: sysProxy,
@@ -453,7 +441,7 @@ export function SettingsDialog({
             }
             const isCurrentActive = state.active?.active_provider_id === p.id
             const model = isCurrentActive ? state.active.active_model || p.models[0] || '—' : p.models[0] || '—'
-            const typeLabel = p.type === 'anthropic' ? 'Anthropic 原生' : 'OpenAI 兼容'
+            const typeLabel = 'OpenAI 兼容'
             const keyLabel = p.has_key ? p.key_hint || '已保存' : '未填写'
             const rows = [
               { k: '账号提供商', v: p.name },
@@ -646,7 +634,7 @@ export function SettingsDialog({
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[14px] font-semibold text-[#eef2f7]">{p.name}</span>
                                 <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-[#9fb0c4]">
-                                  {p.type === 'anthropic' ? 'Anthropic 原生' : 'OpenAI 兼容'}
+                                  {'OpenAI 兼容'}
                                 </span>
                                 {isCur && (
                                   <span className="rounded-full border border-[#3f6d8e]/60 bg-[#13334a]/40 px-2 py-0.5 text-[11px] text-[#b6d4ea]">
@@ -898,7 +886,7 @@ export function SettingsDialog({
           {tab === 'advanced' && (
             <div className="flex flex-col gap-3.5">
               <p className="text-[12.5px] leading-relaxed text-[#8492a5]">
-                这些参数对本机所有会话生效，保存后会立即用于新请求；留空表示使用默认值。
+                这些参数对本机所有会话生效，保存后会立即用于新请求；留空表示使用默认值。Harness 不会发送采样温度等非默认参数；上下文用量达到窗口的约 78% 时，会自动把较旧的工具输出归档为占位符并保留当前回合。
               </p>
 
               <div className="rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-4 py-3.5">
@@ -938,32 +926,18 @@ export function SettingsDialog({
                   />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <span className="text-[13px] font-medium text-[#dfe6ef]">采样温度（留空用模型默认）</span>
+                  <span className="text-[13px] font-medium text-[#dfe6ef]">上下文窗口（tokens）</span>
                   <GlassInput
                     size="md"
                     className="w-full"
                     tint={feel.inputTint}
                     blur={feel.inputBlur}
                     optics={feel.optics}
-                    aria-label="采样温度"
-                    inputMode="decimal"
-                    placeholder="留空使用模型默认值"
-                    value={temp}
-                    onValueChange={(v) => setTemp(String(v ?? ''))}
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <span className="text-[13px] font-medium text-[#dfe6ef]">Anthropic 最大输出 tokens</span>
-                  <GlassInput
-                    size="md"
-                    className="w-full"
-                    tint={feel.inputTint}
-                    blur={feel.inputBlur}
-                    optics={feel.optics}
-                    aria-label="Anthropic 最大输出 tokens"
+                    aria-label="上下文窗口 tokens"
                     inputMode="numeric"
-                    value={anthMax}
-                    onValueChange={(v) => setAnthMax(String(v ?? ''))}
+                    placeholder="128000"
+                    value={contextWindow}
+                    onValueChange={(v) => setContextWindow(String(v ?? ''))}
                   />
                 </div>
                 <div className="flex flex-col gap-2">

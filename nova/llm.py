@@ -1,6 +1,8 @@
-"""LLM 适配层：OpenAI 兼容协议 + Anthropic 原生协议（流式 + 工具调用）。
+"""LLM 适配层：OpenAI 兼容协议（流式 + 工具调用），面向国内主流模型。
 
-AI Assistant 不内置任何模型；这里只负责把统一的内部消息格式翻译成各家 API。
+AI Assistant 不内置任何模型，也**不接入任何 Claude / Anthropic API**；
+这里只负责把统一的内部消息格式翻译成 OpenAI 兼容接口，并尽量保留模型原生字段
+（reasoning_content、原始工具参数、usage 分项、finish_reason）以降低性能折扣。
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from typing import Any, Callable, Iterator
 
 from . import netutil
 from .errors import CancelledError, ProviderError
+
 
 # --------------------------------------------------------------------------- #
 # URL / 错误处理辅助
@@ -32,14 +35,24 @@ def openai_base(base_url: str) -> str:
     return b
 
 
-def anthropic_root(base_url: str) -> str:
-    b = (base_url or "").strip().rstrip("/") or "https://api.anthropic.com"
-    for suffix in ("/v1/messages", "/messages"):
-        if b.endswith(suffix):
-            b = b[: -len(suffix)].rstrip("/")
-    if b.endswith("/v1"):
-        b = b[:-3].rstrip("/")
-    return b
+def _host_of(url: str) -> str:
+    try:
+        return (urllib.parse.urlparse(url or "").hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def ensure_supported_provider(provider: dict, model: str = "") -> None:
+    """硬性拒绝任何 Claude / Anthropic 接口，无论它通过哪种配置写入。"""
+    ptype = str((provider or {}).get("type") or "openai").strip().lower()
+    base = str((provider or {}).get("base_url") or "")
+    host = _host_of(base)
+    if ptype != "openai":
+        raise ProviderError("AI Assistant 仅支持 OpenAI 兼容接口，且已禁用任何 Claude / Anthropic API。请把提供商类型改为「OpenAI 兼容」并填写国内模型的接口地址。")
+    if host == "anthropic.com" or host.endswith(".anthropic.com") or host == "claude.ai" or host.endswith(".claude.ai"):
+        raise ProviderError("已禁用 Claude / Anthropic API：请改用 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、腾讯混元、百度文心、MiniMax、阶跃星辰、硅基流动等国内模型的 OpenAI 兼容接口。")
+    if model and "claude" in str(model).lower():
+        raise ProviderError("AI Assistant 不接入任何 Claude 模型。请选择国内主流模型（如 DeepSeek、Qwen、Kimi、GLM、豆包等）。")
 
 
 def _extract_error(body: bytes, status: int) -> str:
@@ -120,18 +133,12 @@ def _json_request(method: str, url: str, headers: dict, settings: dict, timeout:
 # 模型列表 / 连接测试
 # --------------------------------------------------------------------------- #
 def list_models(provider: dict, api_key: str, settings: dict) -> list[str]:
-    ptype = provider.get("type", "openai")
+    ensure_supported_provider(provider)
     base = provider.get("base_url", "")
-    if ptype == "anthropic":
-        url = anthropic_root(base) + "/v1/models?limit=100"
-        headers = {"anthropic-version": "2023-06-01"}
-        if api_key:
-            headers["x-api-key"] = api_key
-    else:
-        url = openai_base(base) + "/models"
-        headers = {}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
+    url = openai_base(base) + "/models"
+    headers: dict[str, str] = {}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     data = _json_request("GET", url, headers, settings, timeout=25)
     items: list = []
     if isinstance(data, list):
@@ -150,7 +157,7 @@ def list_models(provider: dict, api_key: str, settings: dict) -> list[str]:
         else:
             mid = ""
         mid = str(mid).strip()
-        if mid and mid not in ids:
+        if mid and "claude" not in mid.lower() and mid not in ids:
             ids.append(mid)
     return ids[:500]
 
@@ -161,10 +168,7 @@ def list_models(provider: dict, api_key: str, settings: dict) -> list[str]:
 def is_deepseek_provider(provider: dict) -> bool:
     name = str(provider.get("name") or "").lower()
     base = str(provider.get("base_url") or "")
-    try:
-        host = (urllib.parse.urlparse(base).hostname or "").lower()
-    except Exception:
-        host = ""
+    host = _host_of(base)
     return "deepseek" in name or host == "deepseek.com" or host.endswith(".deepseek.com")
 
 
@@ -224,7 +228,7 @@ def get_balance(provider: dict, api_key: str, settings: dict) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# 消息格式转换
+# 消息格式转换（只做 OpenAI 兼容协议）
 # --------------------------------------------------------------------------- #
 def _split_data_url(url: str) -> tuple[str, str]:
     """'data:image/jpeg;base64,xxxx' -> ('image/jpeg', 'xxxx')"""
@@ -252,20 +256,26 @@ def to_openai_messages(system_prompt: str, messages: list[dict]) -> list[dict]:
                 out.append({"role": "user", "content": text})
             i += 1
         elif role == "assistant":
-            msg: dict[str, Any] = {"role": "assistant", "content": m.get("content") or None}
             tcs = m.get("tool_calls") or []
+            msg: dict[str, Any] = {"role": "assistant", "content": m.get("content") or (None if tcs else "")}
+            # 推理内容必须原样回传（DeepSeek / Qwen / Kimi / GLM 等思考模型的工具循环依赖它）。
+            reasoning = m.get("reasoning") or ""
+            if reasoning:
+                msg["reasoning_content"] = reasoning
             if tcs:
-                msg["tool_calls"] = [
-                    {
+                calls = []
+                for tc in tcs:
+                    raw = tc.get("raw_arguments")
+                    if isinstance(raw, str) and raw and not tc.get("parse_error"):
+                        arguments = raw
+                    else:
+                        arguments = json.dumps(tc.get("args") or {}, ensure_ascii=False)
+                    calls.append({
                         "id": tc["id"],
                         "type": "function",
-                        "function": {
-                            "name": tc["name"],
-                            "arguments": json.dumps(tc.get("args") or {}, ensure_ascii=False),
-                        },
-                    }
-                    for tc in tcs
-                ]
+                        "function": {"name": tc["name"], "arguments": arguments},
+                    })
+                msg["tool_calls"] = calls
             out.append(msg)
             i += 1
         elif role == "tool":
@@ -286,51 +296,6 @@ def to_openai_messages(system_prompt: str, messages: list[dict]) -> list[dict]:
                 out.append({"role": "user", "content": parts})
         else:
             i += 1
-    return out
-
-
-def to_anthropic_messages(messages: list[dict]) -> list[dict]:
-    out: list[dict] = []
-
-    def push(role: str, blocks: list[dict]) -> None:
-        if not blocks:
-            return
-        if out and out[-1]["role"] == role:
-            out[-1]["content"].extend(blocks)
-        else:
-            out.append({"role": role, "content": list(blocks)})
-
-    for m in messages:
-        role = m.get("role")
-        if role == "user":
-            blocks: list[dict] = []
-            if m.get("content"):
-                blocks.append({"type": "text", "text": m["content"]})
-            for img in m.get("images") or []:
-                mt, b64 = _split_data_url(img)
-                blocks.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
-            if not blocks:
-                blocks = [{"type": "text", "text": "（空）"}]
-            push("user", blocks)
-        elif role == "assistant":
-            blocks = []
-            if m.get("content"):
-                blocks.append({"type": "text", "text": m["content"]})
-            for tc in m.get("tool_calls") or []:
-                blocks.append({
-                    "type": "tool_use",
-                    "id": tc["id"],
-                    "name": tc["name"],
-                    "input": tc.get("args") if isinstance(tc.get("args"), dict) else {},
-                })
-            if blocks:
-                push("assistant", blocks)
-        elif role == "tool":
-            content: list[dict] = [{"type": "text", "text": m.get("content") or "(无输出)"}]
-            for img in m.get("images") or []:
-                mt, b64 = _split_data_url(img)
-                content.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
-            push("user", [{"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": content}])
     return out
 
 
@@ -382,112 +347,39 @@ def chat_stream(
     on_thinking: Callable[[str], None] | None = None,
     cancel_event=None,
 ) -> dict[str, Any]:
-    if provider.get("type") == "anthropic":
-        return _chat_anthropic(provider, model, system_prompt, messages, tool_schemas, settings, api_key, on_delta, on_thinking, cancel_event)
+    ensure_supported_provider(provider, model)
     return _chat_openai(provider, model, system_prompt, messages, tool_schemas, settings, api_key, on_delta, on_thinking, cancel_event)
 
 
 def _empty_result() -> dict[str, Any]:
-    return {"content": "", "reasoning": "", "tool_calls": [], "finish_reason": "stop", "usage": {}}
-
-
-def _chat_openai(provider, model, system_prompt, messages, tool_schemas, settings, api_key, on_delta, on_thinking, cancel_event):
-    url = openai_base(provider.get("base_url", "")) + "/chat/completions"
-    body: dict[str, Any] = {
-        "model": model,
-        "messages": to_openai_messages(system_prompt, messages),
-        "stream": True,
+    return {
+        "content": "", "reasoning": "", "tool_calls": [],
+        "finish_reason": "stop", "raw_finish_reason": "", "usage": {}, "request_id": "",
     }
-    if tool_schemas:
-        body["tools"] = [
-            {"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["parameters"]}}
-            for t in tool_schemas
-        ]
-        body["tool_choice"] = "auto"
-    temp = settings.get("temperature")
-    if temp is not None:
-        body["temperature"] = temp
-    headers = {"Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": netutil.DEFAULT_UA}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST")
-    resp = _open(req, settings, timeout=300)
 
-    res = _empty_result()
-    content_parts: list[str] = []
-    reasoning_parts: list[str] = []
-    tool_acc: dict[int, dict] = {}
-    finish_reason = ""
-    usage: dict = {}
 
-    for data in _iter_sse(resp, cancel_event):
-        s = data.strip()
-        if not s:
-            continue
-        if s == "[DONE]":
-            break
-        try:
-            obj = json.loads(s)
-        except Exception:
-            continue
-        if isinstance(obj, dict) and obj.get("error"):
-            err = obj["error"]
-            msg = err.get("message") if isinstance(err, dict) else str(err)
-            raise ProviderError(f"模型服务返回错误：{msg}")
-        if isinstance(obj, dict) and isinstance(obj.get("usage"), dict):
-            usage = obj["usage"]
-        choices = obj.get("choices") if isinstance(obj, dict) else None
-        if not choices:
-            continue
-        ch = choices[0] or {}
-        if ch.get("finish_reason"):
-            finish_reason = str(ch["finish_reason"])
-        delta = ch.get("delta") or ch.get("message") or {}
-        if not isinstance(delta, dict):
-            continue
-        r = delta.get("reasoning_content")
-        if not r:
-            r = delta.get("reasoning")
-        if isinstance(r, str) and r:
-            reasoning_parts.append(r)
-            if on_thinking:
-                on_thinking(r)
-        c = delta.get("content")
-        if isinstance(c, str) and c:
-            content_parts.append(c)
-            if on_delta:
-                on_delta(c)
-        elif isinstance(c, list):
-            for part in c:
-                if isinstance(part, dict) and part.get("type") in ("text", "output_text"):
-                    t = part.get("text") or ""
-                    if t:
-                        content_parts.append(t)
-                        if on_delta:
-                            on_delta(t)
-        tcs = delta.get("tool_calls")
-        if isinstance(tcs, list):
-            for item in tcs:
-                if not isinstance(item, dict):
-                    continue
-                idx = int(item.get("index", 0) or 0)
-                acc = tool_acc.setdefault(idx, {"id": "", "name": "", "args": ""})
-                if item.get("id"):
-                    acc["id"] = str(item["id"])
-                fn = item.get("function") or {}
-                if isinstance(fn, dict):
-                    if fn.get("name"):
-                        acc["name"] += str(fn["name"])
-                    if fn.get("arguments"):
-                        acc["args"] += str(fn["arguments"])
+def _append_tool_chunk(acc: dict, item: dict) -> None:
+    fn = item.get("function") or {}
+    if isinstance(fn, dict):
+        nm = str(fn.get("name") or "")
+        if nm:
+            if not acc["name"]:
+                acc["name"] = nm
+            elif not acc["name"].endswith(nm):
+                acc["name"] += nm
+        arg = fn.get("arguments")
+        if isinstance(arg, str) and arg:
+            acc["args"] += arg
+        elif isinstance(arg, dict) and arg:
+            # 极少数网关直接给对象而不是 JSON 字符串
+            acc["args"] += json.dumps(arg, ensure_ascii=False)
 
-    res["content"] = "".join(content_parts)
-    res["reasoning"] = "".join(reasoning_parts)
-    res["usage"] = usage or {}
-    tcs_out = []
+
+def _finish_tool_calls(tool_acc: dict[int, dict]) -> list[dict]:
+    tcs_out: list[dict] = []
     for idx in sorted(tool_acc):
         acc = tool_acc[idx]
-        raw = acc["args"] or "{}"
+        raw = acc["args"] if acc["args"] else "{}"
         try:
             args = json.loads(raw)
             if not isinstance(args, dict):
@@ -500,150 +392,180 @@ def _chat_openai(provider, model, system_prompt, messages, tool_schemas, setting
             "id": acc["id"] or ("call_" + uuid.uuid4().hex[:12]),
             "name": acc["name"] or "unknown_tool",
             "args": args,
-            "raw_arguments": raw if parse_error else "",
+            "raw_arguments": raw,
             "parse_error": parse_error,
         })
-    res["tool_calls"] = tcs_out
-    if tcs_out:
-        res["finish_reason"] = "tool_calls"
-    elif finish_reason == "length":
-        res["finish_reason"] = "length"
-    elif finish_reason == "content_filter":
-        res["finish_reason"] = "content_filter"
-    else:
-        res["finish_reason"] = "stop"
-    return res
+    return tcs_out
 
 
-def _chat_anthropic(provider, model, system_prompt, messages, tool_schemas, settings, api_key, on_delta, on_thinking, cancel_event):
-    url = anthropic_root(provider.get("base_url", "")) + "/v1/messages"
-    try:
-        max_tokens = int(settings.get("anthropic_max_tokens") or 8192)
-    except Exception:
-        max_tokens = 8192
+def _chat_openai(provider, model, system_prompt, messages, tool_schemas, settings, api_key, on_delta, on_thinking, cancel_event):
+    url = openai_base(provider.get("base_url", "")) + "/chat/completions"
     body: dict[str, Any] = {
         "model": model,
-        "max_tokens": max_tokens,
-        "system": system_prompt,
-        "messages": to_anthropic_messages(messages),
+        "messages": to_openai_messages(system_prompt, messages),
         "stream": True,
     }
+    # 不发送 temperature / top_p / max_tokens 等非默认采样参数：默认参数由厂商针对模型调优。
     if tool_schemas:
         body["tools"] = [
-            {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]}
+            {"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["parameters"]}}
             for t in tool_schemas
         ]
-    temp = settings.get("temperature")
-    if temp is not None:
-        body["temperature"] = temp
-    headers = {
-        "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-        "anthropic-version": "2023-06-01",
-        "User-Agent": netutil.DEFAULT_UA,
-    }
+        body["tool_choice"] = "auto"
+    headers = {"Content-Type": "application/json", "Accept": "text/event-stream", "User-Agent": netutil.DEFAULT_UA}
     if api_key:
-        headers["x-api-key"] = api_key
+        headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST")
     resp = _open(req, settings, timeout=300)
 
-    blocks: dict[int, dict] = {}
     res = _empty_result()
-    stop_reason = ""
-    usage: dict = {}
-
-    for data in _iter_sse(resp, cancel_event):
-        s = data.strip()
-        if not s:
-            continue
-        try:
-            obj = json.loads(s)
-        except Exception:
-            continue
-        if not isinstance(obj, dict):
-            continue
-        typ = obj.get("type")
-        if typ == "error":
-            err = obj.get("error") or {}
-            msg = err.get("message") if isinstance(err, dict) else str(err)
-            raise ProviderError(f"模型服务返回错误：{msg}")
-        if typ == "message_start":
-            u = (obj.get("message") or {}).get("usage")
-            if isinstance(u, dict):
-                usage.update(u)
-        elif typ == "content_block_start":
-            idx = int(obj.get("index", 0) or 0)
-            cb = obj.get("content_block") or {}
-            btype = cb.get("type")
-            if btype == "tool_use":
-                blocks[idx] = {"type": "tool_use", "id": cb.get("id") or ("toolu_" + uuid.uuid4().hex[:12]), "name": cb.get("name") or "", "json": ""}
-            elif btype == "thinking":
-                blocks[idx] = {"type": "thinking", "text": cb.get("thinking") or ""}
-            else:
-                blocks[idx] = {"type": "text", "text": cb.get("text") or ""}
-                if cb.get("text") and on_delta:
-                    on_delta(cb["text"])
-        elif typ == "content_block_delta":
-            idx = int(obj.get("index", 0) or 0)
-            b = blocks.setdefault(idx, {"type": "text", "text": ""})
-            d = obj.get("delta") or {}
-            dt = d.get("type")
-            if dt == "text_delta":
-                t = d.get("text") or ""
-                if t:
-                    b["text"] = b.get("text", "") + t
-                    if on_delta:
-                        on_delta(t)
-            elif dt == "thinking_delta":
-                t = d.get("thinking") or ""
-                if t:
-                    b["text"] = b.get("text", "") + t
-                    if on_thinking:
-                        on_thinking(t)
-            elif dt == "input_json_delta":
-                b["json"] = b.get("json", "") + (d.get("partial_json") or "")
-        elif typ == "message_delta":
-            d = obj.get("delta") or {}
-            if d.get("stop_reason"):
-                stop_reason = str(d["stop_reason"])
-            u = obj.get("usage")
-            if isinstance(u, dict):
-                usage.update(u)
-
     content_parts: list[str] = []
     reasoning_parts: list[str] = []
-    tcs_out: list[dict] = []
-    for idx in sorted(blocks):
-        b = blocks[idx]
-        if b["type"] == "text":
-            content_parts.append(b.get("text", ""))
-        elif b["type"] == "thinking":
-            reasoning_parts.append(b.get("text", ""))
-        elif b["type"] == "tool_use":
-            raw = b.get("json") or "{}"
-            try:
-                args = json.loads(raw)
-                if not isinstance(args, dict):
-                    raise ValueError("input 不是 JSON 对象")
-                parse_error = False
-            except Exception:
-                args = {}
-                parse_error = True
-            tcs_out.append({
-                "id": b["id"],
-                "name": b["name"] or "unknown_tool",
-                "args": args,
-                "raw_arguments": raw if parse_error else "",
-                "parse_error": parse_error,
-            })
+    tool_acc: dict[int, dict] = {}
+    finish_reason = ""
+    usage: dict = {}
+    try:
+        hdrs = getattr(resp, "headers", None)
+        if hdrs is not None:
+            res["request_id"] = str(hdrs.get("x-request-id") or hdrs.get("request-id") or "")
+        ctype = str((hdrs.get("Content-Type") if hdrs is not None else "") or "").lower()
+        if "application/json" in ctype and "event-stream" not in ctype:
+            # 少数网关忽略 stream=True，直接返回普通 JSON。
+            raw_body = resp.read()
+            obj = json.loads(raw_body.decode("utf-8", "replace")) if raw_body else {}
+            if isinstance(obj, dict) and obj.get("error"):
+                err = obj["error"]
+                msg = err.get("message") if isinstance(err, dict) else str(err)
+                raise ProviderError(f"模型服务返回错误：{msg}")
+            if isinstance(obj, dict) and isinstance(obj.get("usage"), dict):
+                usage = obj["usage"]
+            choices = obj.get("choices") if isinstance(obj, dict) else None
+            if choices:
+                ch = choices[0] or {}
+                if ch.get("finish_reason"):
+                    finish_reason = str(ch["finish_reason"])
+                msg = ch.get("message") or {}
+                if isinstance(msg, dict):
+                    r = msg.get("reasoning_content") or msg.get("reasoning")
+                    if isinstance(r, str) and r:
+                        reasoning_parts.append(r)
+                        if on_thinking:
+                            on_thinking(r)
+                    c = msg.get("content")
+                    if isinstance(c, str) and c:
+                        content_parts.append(c)
+                        if on_delta:
+                            on_delta(c)
+                    for tk_idx, item in enumerate(msg.get("tool_calls") or []):
+                        if not isinstance(item, dict):
+                            continue
+                        idx = int(item.get("index", tk_idx) or tk_idx)
+                        acc = tool_acc.setdefault(idx, {"id": "", "name": "", "args": ""})
+                        if item.get("id"):
+                            acc["id"] = str(item["id"])
+                        _append_tool_chunk(acc, item)
+            resp.close()
+        else:
+            for data in _iter_sse(resp, cancel_event):
+                s = data.strip()
+                if not s:
+                    continue
+                if s == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(s)
+                except Exception:
+                    continue
+                if isinstance(obj, dict) and obj.get("error"):
+                    err = obj["error"]
+                    msg = err.get("message") if isinstance(err, dict) else str(err)
+                    raise ProviderError(f"模型服务返回错误：{msg}")
+                if isinstance(obj, dict) and isinstance(obj.get("usage"), dict):
+                    usage.update(obj["usage"])
+                choices = obj.get("choices") if isinstance(obj, dict) else None
+                if not choices:
+                    continue
+                ch = choices[0] or {}
+                if ch.get("finish_reason"):
+                    finish_reason = str(ch["finish_reason"])
+                delta = ch.get("delta") or ch.get("message") or {}
+                if not isinstance(delta, dict):
+                    continue
+                r = delta.get("reasoning_content")
+                if not r:
+                    r = delta.get("reasoning")
+                if not r:
+                    r = delta.get("thinking")
+                if isinstance(r, str) and r:
+                    reasoning_parts.append(r)
+                    if on_thinking:
+                        on_thinking(r)
+                c = delta.get("content")
+                if isinstance(c, str) and c:
+                    content_parts.append(c)
+                    if on_delta:
+                        on_delta(c)
+                elif isinstance(c, list):
+                    for part in c:
+                        if isinstance(part, dict) and part.get("type") in ("text", "output_text"):
+                            t = part.get("text") or ""
+                            if t:
+                                content_parts.append(t)
+                                if on_delta:
+                                    on_delta(t)
+                tcs = delta.get("tool_calls")
+                if isinstance(tcs, list):
+                    for item in tcs:
+                        if not isinstance(item, dict):
+                            continue
+                        idx_raw = item.get("index")
+                        if idx_raw is not None:
+                            idx = int(idx_raw or 0)
+                        else:
+                            item_id = str(item.get("id") or "")
+                            existing = next((k for k, v in tool_acc.items() if item_id and v["id"] == item_id), None)
+                            if existing is not None:
+                                idx = existing
+                            elif item_id or not tool_acc:
+                                idx = len(tool_acc)
+                            else:
+                                idx = max(tool_acc)
+                        acc = tool_acc.setdefault(idx, {"id": "", "name": "", "args": ""})
+                        if item.get("id"):
+                            acc["id"] = str(item["id"])
+                        _append_tool_chunk(acc, item)
+                # 旧式 function_call 兼容
+                fc = delta.get("function_call")
+                if isinstance(fc, dict):
+                    acc = tool_acc.setdefault(0, {"id": "call_" + uuid.uuid4().hex[:12], "name": "", "args": ""})
+                    _append_tool_chunk(acc, {"function": fc})
+    except CancelledError:
+        raise
+    except ProviderError:
+        raise
+    except (ConnectionResetError, socket.timeout, TimeoutError):
+        if cancel_event is not None and cancel_event.is_set():
+            raise CancelledError()
+        raise ProviderError("流式连接中断")
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+
     res["content"] = "".join(content_parts)
     res["reasoning"] = "".join(reasoning_parts)
+    res["usage"] = usage or {}
+    tcs_out = _finish_tool_calls(tool_acc)
     res["tool_calls"] = tcs_out
-    res["usage"] = usage
+    res["raw_finish_reason"] = finish_reason
+    fr = finish_reason.lower()
     if tcs_out:
         res["finish_reason"] = "tool_calls"
-    elif stop_reason == "max_tokens":
+    elif fr in ("length", "max_tokens", "max_output_tokens"):
         res["finish_reason"] = "length"
+    elif fr in ("content_filter", "safety", "sensitive", "refusal", "blocked"):
+        res["finish_reason"] = "content_filter"
     else:
         res["finish_reason"] = "stop"
     return res

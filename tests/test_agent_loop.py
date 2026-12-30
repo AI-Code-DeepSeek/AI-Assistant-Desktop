@@ -1,4 +1,4 @@
-"""全链路自测：真实 Nova HTTP 服务 + 真实 Agent 循环 + Mock LLM（OpenAI 兼容 & Anthropic）。"""
+"""全链路自测：真实 Nova HTTP 服务 + 真实 Agent 循环 + Mock LLM（OpenAI 兼容，禁用 Claude/Anthropic）。"""
 from __future__ import annotations
 
 import json
@@ -24,7 +24,9 @@ os.environ["NOVA_DATA_DIR"] = str(TEST_DATA)
 os.environ["NOVA_DISABLE_AUTH"] = "1"
 
 import mock_llm  # noqa: E402
+from nova import llm  # noqa: E402
 from nova.agent import AgentManager  # noqa: E402
+from nova.errors import ProviderError  # noqa: E402
 from nova.events import EventBus  # noqa: E402
 from nova.server import Handler, NovaHTTPServer  # noqa: E402
 from nova.store import Store  # noqa: E402
@@ -100,7 +102,9 @@ def main() -> int:
         # ---------- 初始状态 ----------
         st, state = api("GET", "/api/state")
         check("GET /api/state", st == 200 and state["ok"] and state["providers"] == [], state)
-        check("state 包含工具标签与标准用户标识", len(state["tool_labels"]) >= 11 and state["system"]["admin"] is False, state["system"])
+        # GitHub-hosted Windows runner 默认以管理员账号运行；允许该 CI 环境，其余场景仍要求标准用户。
+        ci_admin_ok = state["system"]["admin"] is True and os.environ.get("GITHUB_ACTIONS") == "true"
+        check("state 包含工具标签与标准用户标识", len(state["tool_labels"]) >= 11 and (state["system"]["admin"] is False or ci_admin_ok), state["system"])
         check("默认设置含 Liquid Glass 触感、无背景且 Ultra 关闭", state["settings"].get("glass_touch") == 60 and state["settings"].get("background", {}).get("kind") == "none" and state["settings"].get("ultra") is False, state["settings"])
 
         # ---------- 提供商测试 / 添加 ----------
@@ -116,9 +120,9 @@ def main() -> int:
         check("API Key 落盘为加密密文", "mock-secret-key-1234" not in prov_raw and expected_prefix in prov_raw)
 
         st, r = api("POST", "/api/providers", {"name": "Mock Claude", "type": "anthropic", "base_url": mock_base, "api_key": "ant-key-5678", "models": ["claude-mock"]})
-        an_pid = r["provider"]["id"]
-        st, r = api("POST", "/api/providers/test", {"type": "anthropic", "base_url": mock_base, "api_key": "", "provider_id": an_pid})
-        check("Anthropic /v1/models 测试", r.get("ok") and r.get("models") == ["claude-mock"], r)
+        check("禁用 Anthropic 提供商类型", st == 400 and "Claude" in json.dumps(r, ensure_ascii=False), (st, r))
+        st, r = api("POST", "/api/providers/test", {"type": "anthropic", "base_url": mock_base, "api_key": "ant-key"})
+        check("禁用 Anthropic 接口测试", r.get("ok") is False and "Claude" in (r.get("error") or ""), (st, r))
 
         st, r = api("POST", "/api/active", {"provider_id": oa_pid, "model": "mock-gpt"})
         check("设置激活模型", r.get("active", {}).get("active_model") == "mock-gpt", r)
@@ -152,25 +156,57 @@ def main() -> int:
         check("OpenAI 请求带 Bearer Key + stream", oa_reqs and oa_reqs[0]["headers"].get("authorization") == "Bearer mock-secret-key-1234" and oa_reqs[0]["body"].get("stream") is True)
         check("OpenAI 请求带 11 个工具定义", len(oa_reqs[0]["body"].get("tools", [])) == 11 and oa_reqs[0]["body"]["tools"][0]["function"]["name"] == "shell", len(oa_reqs[0]["body"].get("tools", [])))
         check("第二轮请求包含 tool 角色结果", any(m.get("role") == "tool" and "MOCK_OK" in str(m.get("content")) for m in oa_reqs[1]["body"]["messages"]))
+        check("不发送非默认采样参数 temperature", all("temperature" not in q["body"] for q in oa_reqs[:2]), [q["body"].keys() for q in oa_reqs[:2]])
+        second_msgs = oa_reqs[1]["body"]["messages"]
+        assistant_echo = next((m for m in second_msgs if m.get("role") == "assistant" and m.get("tool_calls")), {})
+        echoed_call = (assistant_echo.get("tool_calls") or [{}])[0].get("function", {})
+        check(
+            "推理内容 reasoning_content 原样回传",
+            "PowerShell" in str(assistant_echo.get("reasoning_content") or ""),
+            assistant_echo.get("reasoning_content"),
+        )
+        check(
+            "工具调用原始 arguments 字符串原样回传",
+            echoed_call.get("arguments") == json.dumps({"command": "Write-Output 'MOCK_OK'"}, ensure_ascii=False),
+            echoed_call.get("arguments"),
+        )
+        usage_stats = d["chat"]["last_stats"].get("usage") or {}
+        check("本轮统计含 token 分项", usage_stats.get("prompt_tokens") == 300 and usage_stats.get("completion_tokens") == 50 and usage_stats.get("total_tokens") == 350, usage_stats)
+        trace_file = TEST_DATA / "logs" / "harness.jsonl"
+        trace_events = [json.loads(x) for x in trace_file.read_text(encoding="utf-8").splitlines() if x.strip()] if trace_file.exists() else []
+        check("Harness 追踪日志记录模型调用与工具结果", any(e.get("event") == "llm_call" and e.get("request_hash") for e in trace_events) and any(e.get("event") == "tool_result" and e.get("name") == "shell" for e in trace_events), trace_events[-3:])
+        first_sys = oa_reqs[0]["body"]["messages"][0]["content"]
+        check("系统提示静态规则在前、动态环境在最后", first_sys.find("## 工作原则") < first_sys.find("## 当前环境（动态信息）") and first_sys.rstrip().endswith("敏感操作确认模式：关闭（完全自主）"), first_sys[-200:])
 
         # 导出
         st, md = api("GET", f"/api/chats/{cid}/export")
         check("导出 Markdown", st == 200 and "AI Assistant" in md and "MOCK_OK" in md, md[:100])
 
-        # ---------- Anthropic 原生 ----------
-        st, r = api("POST", "/api/chats", {})
-        cid2 = r["chat"]["id"]
-        st, r = api("PATCH", f"/api/chats/{cid2}", {"provider_id": an_pid, "model": "claude-mock"})
-        check("会话切换模型（Anthropic）", st == 200 and r["chat"]["model"] == "claude-mock", r)
-        api("POST", f"/api/chats/{cid2}/send", {"text": "用 Anthropic 跑一下"})
-        d2 = wait_done(cid2)
-        ms = d2["chat"]["messages"]
-        check("Anthropic 流式+工具循环完成", [m["kind"] for m in ms] == ["user", "assistant", "tool", "assistant"] and ms[2]["status"] == "done" and "ANTHROPIC_OK" in ms[2]["output"], [m.get("kind") for m in ms])
-        check("Anthropic 工具调用参数正确", ms[1]["tool_calls"][0]["name"] == "shell" and "ANTHROPIC_OK" in ms[1]["tool_calls"][0]["args"]["command"], ms[1].get("tool_calls"))
-        check("Anthropic 最终回复", "Anthropic 完成" in ms[3]["content"], ms[3])
-        an_reqs = [q for q in mock_state.requests if q["path"].endswith("/messages")]
-        check("Anthropic 请求头与工具格式", an_reqs and an_reqs[0]["headers"].get("x-api-key") == "ant-key-5678" and an_reqs[0]["headers"].get("anthropic-version") == "2023-06-01" and an_reqs[0]["body"]["tools"][0]["input_schema"]["type"] == "object")
-        check("Anthropic 第二轮带 tool_result", any(isinstance(m.get("content"), list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in m["content"]) for m in an_reqs[1]["body"]["messages"]))
+        # ---------- 硬性禁用 Claude / Anthropic API ----------
+        blocked_pairs = [
+            ({"type": "anthropic", "base_url": mock_base}, "mock-gpt"),
+            ({"type": "openai", "base_url": "https://api.anthropic.com/v1"}, "mock-gpt"),
+            ({"type": "openai", "base_url": mock_base}, "claude-sonnet-5"),
+        ]
+        blocked_all = True
+        blocked_details = []
+        for prov, mdl in blocked_pairs:
+            try:
+                llm.chat_stream(prov, mdl, "sys", [], [], {}, "", None, None, None)
+                blocked_all = False
+                blocked_details.append("未被拦截:" + str((prov, mdl)))
+            except ProviderError as e:
+                if "Claude" not in str(e) and "Anthropic" not in str(e):
+                    blocked_all = False
+                    blocked_details.append(str(e))
+        check("Harness 硬拒绝 Claude / Anthropic 接口与模型", blocked_all, blocked_details)
+        blocked_models = True
+        try:
+            llm.list_models({"type": "anthropic", "base_url": mock_base}, "", {})
+            blocked_models = False
+        except ProviderError:
+            pass
+        check("模型列表接口同样禁用 Anthropic", blocked_models)
 
         # 切回 OpenAI Mock 作为全局激活模型，后面的新会话都用它
         api("POST", "/api/active", {"provider_id": oa_pid, "model": "mock-gpt"})
@@ -275,7 +311,38 @@ def main() -> int:
         check("自检保护跳过重复工具并保留全部 call_id 响应", len(sc_tools) == 2 and sc_tools[0]["status"] == "done" and sc_tools[1]["status"] == "denied" and sc_tools[1]["call_id"] == sc_msgs[3]["tool_calls"][0]["id"], sc_tools)
         check("自检保护写入说明 notice", bool(sc_notes) and "自检" in sc_notes[-1]["text"] and "token" in sc_notes[-1]["text"], sc_notes[-1] if sc_notes else sc_notes)
         sc_prompt = sc_reqs[0]["body"]["messages"][0]["content"] if sc_reqs else ""
-        check("系统提示不再强制逐步截图确认", "再 screenshot 确认结果" not in sc_prompt and "不要循环重试" in sc_prompt, sc_prompt[-500:])
+        check("系统提示不再强制逐步截图确认并禁止无意义自检", "再 screenshot 确认结果" not in sc_prompt and "不要为了“再确认一下”反复截图" in sc_prompt and "同一工具、同一参数失败两次" in sc_prompt, sc_prompt[-500:])
+
+        # ---------- Harness：工具参数 Schema 校验 + 通用重复调用保护 ----------
+        st, r = api("POST", "/api/chats", {})
+        cid_bad = r["chat"]["id"]
+        api("POST", f"/api/chats/{cid_bad}/send", {"text": "BADARGS 测试参数校验"})
+        d_bad = wait_done(cid_bad)
+        bad_msgs = d_bad["chat"]["messages"]
+        bad_tool = next((m for m in bad_msgs if m["kind"] == "tool"), None)
+        check(
+            "Schema 校验返回可操作错误且不执行",
+            bool(bad_tool) and bad_tool["status"] == "error"
+            and "缺少必填字段 command" in bad_tool["output"]
+            and "不允许的字段 cmd" in bad_tool["output"]
+            and d_bad["chat"]["last_stats"]["tool_calls"] == 0,
+            bad_tool,
+        )
+        check("模型收到参数校验错误并继续完成回复", "BADARGS_ACK" in bad_msgs[-1].get("content", ""), bad_msgs[-1])
+
+        st, r = api("POST", "/api/chats", {})
+        cid_dup = r["chat"]["id"]
+        api("POST", f"/api/chats/{cid_dup}/send", {"text": "DUPGUARD 测试重复调用"})
+        d_dup = wait_done(cid_dup)
+        dup_tools = [m for m in d_dup["chat"]["messages"] if m["kind"] == "tool"]
+        check(
+            "同工具同参数第 3 次调用被拒绝",
+            [m["status"] for m in dup_tools] == ["done", "done", "denied"]
+            and "重复调用保护" in dup_tools[-1]["output"]
+            and d_dup["chat"]["last_stats"]["tool_calls"] == 2,
+            [(m["status"], m["output"][:60]) for m in dup_tools],
+        )
+        check("重复调用阻断后模型可以正常收尾", "DUP_DONE" in d_dup["chat"]["messages"][-1].get("content", ""), d_dup["chat"]["messages"][-1])
 
         # ---------- 重命名 / 删除 ----------
         st, r = api("PATCH", f"/api/chats/{cid6}", {"title": "改个名字"})
@@ -285,8 +352,8 @@ def main() -> int:
         check("删除会话后 404", st == 200 and st2 == 404, (st, st2))
 
         # ---------- 设置 / SQLite 无关的持久化校验 ----------
-        st, r = api("POST", "/api/settings", {"max_steps": 12, "vision": False, "temperature": 0.3})
-        check("更新设置生效", r["settings"]["max_steps"] == 12 and r["settings"]["vision"] is False and r["settings"]["temperature"] == 0.3, r)
+        st, r = api("POST", "/api/settings", {"max_steps": 12, "vision": False, "context_window": 65536})
+        check("更新设置生效（上下文窗口）", r["settings"]["max_steps"] == 12 and r["settings"]["vision"] is False and r["settings"]["context_window"] == 65536 and "temperature" not in r["settings"] and "anthropic_max_tokens" not in r["settings"], r)
         st, r = api("POST", "/api/settings", {"glass_touch": 86})
         check("Liquid Glass 触感设置持久化", r["settings"]["glass_touch"] == 86, r.get("settings"))
         st, r = api("POST", "/api/settings", {"glass_touch": 999})

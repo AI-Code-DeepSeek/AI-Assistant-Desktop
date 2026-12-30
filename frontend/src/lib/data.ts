@@ -1,6 +1,6 @@
 export type Template = {
   name: string
-  type: 'openai' | 'anthropic'
+  type: 'openai'
   base: string
   noKey?: boolean
 }
@@ -47,18 +47,22 @@ export const HERO_CHIPS: HeroChip[] = [
 ]
 
 export const TEMPLATES: Template[] = [
-  { name: 'OpenAI', type: 'openai', base: 'https://api.openai.com/v1' },
   { name: 'DeepSeek', type: 'openai', base: 'https://api.deepseek.com/v1' },
-  { name: 'OpenRouter', type: 'openai', base: 'https://openrouter.ai/api/v1' },
-  { name: 'Google Gemini', type: 'openai', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  { name: '智谱 GLM', type: 'openai', base: 'https://open.bigmodel.cn/api/paas/v4' },
   { name: '阿里云百炼 Qwen', type: 'openai', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
   { name: 'Moonshot Kimi', type: 'openai', base: 'https://api.moonshot.cn/v1' },
+  { name: '智谱 GLM', type: 'openai', base: 'https://open.bigmodel.cn/api/paas/v4' },
+  { name: '豆包 火山方舟', type: 'openai', base: 'https://ark.cn-beijing.volces.com/api/v3' },
+  { name: '腾讯混元', type: 'openai', base: 'https://api.hunyuan.cloud.tencent.com/v1' },
+  { name: '百度千帆', type: 'openai', base: 'https://qianfan.baidubce.com/v2' },
+  { name: 'MiniMax', type: 'openai', base: 'https://api.minimaxi.com/v1' },
+  { name: '阶跃星辰 StepFun', type: 'openai', base: 'https://api.stepfun.com/v1' },
   { name: '硅基流动 SiliconFlow', type: 'openai', base: 'https://api.siliconflow.cn/v1' },
+  { name: 'OpenAI', type: 'openai', base: 'https://api.openai.com/v1' },
+  { name: 'OpenRouter', type: 'openai', base: 'https://openrouter.ai/api/v1' },
+  { name: 'Google Gemini', type: 'openai', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   { name: 'Groq', type: 'openai', base: 'https://api.groq.com/openai/v1' },
   { name: 'Ollama 本地', type: 'openai', base: 'http://localhost:11434/v1', noKey: true },
   { name: 'LM Studio 本地', type: 'openai', base: 'http://localhost:1234/v1', noKey: true },
-  { name: 'Anthropic Claude', type: 'anthropic', base: 'https://api.anthropic.com' },
 ]
 
 /** 低饱和蓝：主按钮着色、开关/复选框选中色（与液态玻璃的克制配色一致） */

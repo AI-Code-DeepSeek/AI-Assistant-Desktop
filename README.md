@@ -40,7 +40,7 @@
 
 1. **首次建号与登录**：第一次启动会读取当前电脑账号（Windows：用户名、域名、SID；macOS：用户名、uid、GeneratedUID；Linux：用户名、uid、`/etc/machine-id`）并进入「首次建号」页。必须填写 AI Assistant 用户名（预填系统用户名，可改）、邮箱（必填）、中国大陆手机号（选填）并设置 **AI Assistant 密码**（至少 8 位，同时含字母和数字，不能是常见弱密码或包含用户名/邮箱前缀）。建号后自动登录；Windows 账号有密码时登录保持 30 天，检测到没有密码时每次重新打开 AI Assistant 都要求输入 AI Assistant 密码；macOS 无法非交互判断，一律每次启动都需输入密码；Linux 使用 `passwd -S` 检测，无密码或无法判断时每次启动都需输入密码。界面会持续警告，但 AI Assistant 不能也不会代为修改系统密码。详细说明见随包的 `使用教程.md`。
 2. **首次模型向导**会让你添加一个模型提供商：
-   - 点一个**常用提供商模板**（DeepSeek / OpenRouter / 智谱 GLM / 阿里云百炼 / Kimi / 硅基流动 / Groq / OpenAI / Gemini / Anthropic / Ollama 本地 / LM Studio 本地…，只帮你填好地址与协议类型）；
+   - 点一个**常用提供商模板**（DeepSeek / 阿里云百炼 Qwen / Moonshot Kimi / 智谱 GLM / 豆包 火山方舟 / 腾讯混元 / 百度千帆 / MiniMax / 阶跃星辰 StepFun / 硅基流动 / OpenAI / OpenRouter / Gemini / Groq / Ollama 本地 / LM Studio 本地…，只帮你填好地址与协议类型）；AI Assistant 仅支持 OpenAI 兼容协议，不接入任何 Claude / Anthropic API；
    - 填**名称**、**Base URL**、**API Key**（本地 Ollama / LM Studio 可留空）；
    - 点 **「测试连接并获取模型」** → 自动拉取模型列表并默认勾选第一个（可多选、可手动追加模型名）；
    - 点 **「保存并开始使用」**。
@@ -58,7 +58,7 @@
 | 中间顶栏 | 任务标题、当前模型副标题（运行中显示当前步骤）、**模型下拉**（按提供商分组，切换即对当前会话生效并同步为全局默认）、**侧栏收起/展开按钮**（所有宽度可用） |
 | 中间消息区 | 用户气泡、AI Assistant 回复（支持 Markdown 代码块一键复制、`思考过程` 折叠）、**工具卡片**（中文标签+摘要+状态，点击展开参数/输出/耗时；截图直接内嵌缩略图，点击放大灯箱）、**审批卡片**（拒绝 / 允许）、错误提示卡 |
 | 底部输入区 | 「+」添加附件（图片 ≤12MB 发给视觉模型，文本文件 ≤300KB）；Enter 发送、Shift+Enter 换行；运行中发送按钮变为红色**停止**按钮 |
-| 模型与设置 | **账号与余额**（打开设置默认进入）：**AI Assistant 账号与安全**（与当前电脑系统账号绑定、账号 ID、登录保持、上次登录；可直接修改用户名/邮箱/手机号，改用户名无需任何密码或验证码；修改密码可选旧密码 / 邮箱验证码 / 短信验证码三种方式；「锁定并退出」）；当前激活模型提供商的账号信息（提供商、接口类型、当前模型、API Key 掩码、本地用户、可用模型数、Base URL）与 API Key 剩余额度（实时查询 DeepSeek `/user/balance`：总余额、充值余额、赠金余额、是否可用、更新时间，可手动刷新；不消耗模型 token）；**提供商**：列表（当前/编辑/测试/删除）与添加表单；**权限与行为**：授权开关（文件访问 / 终端命令 / 电脑控制 / 联网访问）、确认模式（完全自主 / 敏感操作需确认）、视觉输入，本轮统计（模型调用 / 工具调用 / 用时，运行中每秒实时跳动）；**背景与触感**：自定义图片/视频背景（≤4GB，视频静音循环播放，流式上传并仅存本机）与 Liquid Glass 触感 0–100（默认 60，松手即保存）；**自由度**（万物皆插件）：自定义系统指令、内置与插件工具逐项开关、自定义插件列表（新建 / 编辑 / 启停 / 删除；每个插件可携带提示词并注册一个终端工具（Windows PowerShell / macOS zsh / Linux bash），保存后即时生效、无需重启）；**高级设置**：Ultra 模型超频、单轮最大步数、Temperature、Anthropic max_tokens、截图最大边长、默认工作目录、跟随系统代理、跳过 TLS 校验（不推荐）；**关于**：版本、数据目录、工作目录、运行账号、端口、打开数据目录、彻底退出 |
+| 模型与设置 | **账号与余额**（打开设置默认进入）：**AI Assistant 账号与安全**（与当前电脑系统账号绑定、账号 ID、登录保持、上次登录；可直接修改用户名/邮箱/手机号，改用户名无需任何密码或验证码；修改密码可选旧密码 / 邮箱验证码 / 短信验证码三种方式；「锁定并退出」）；当前激活模型提供商的账号信息（提供商、接口类型、当前模型、API Key 掩码、本地用户、可用模型数、Base URL）与 API Key 剩余额度（实时查询 DeepSeek `/user/balance`：总余额、充值余额、赠金余额、是否可用、更新时间，可手动刷新；不消耗模型 token）；**提供商**：列表（当前/编辑/测试/删除）与添加表单；**权限与行为**：授权开关（文件访问 / 终端命令 / 电脑控制 / 联网访问）、确认模式（完全自主 / 敏感操作需确认）、视觉输入，本轮统计（模型调用 / 工具调用 / 用时，运行中每秒实时跳动）；**背景与触感**：自定义图片/视频背景（≤4GB，视频静音循环播放，流式上传并仅存本机）与 Liquid Glass 触感 0–100（默认 60，松手即保存）；**自由度**（万物皆插件）：自定义系统指令、内置与插件工具逐项开关、自定义插件列表（新建 / 编辑 / 启停 / 删除；每个插件可携带提示词并注册一个终端工具（Windows PowerShell / macOS zsh / Linux bash），保存后即时生效、无需重启）；**高级设置**：Ultra 模型超频、单轮最大步数、上下文窗口 tokens（默认 128000，用量约 78% 自动压缩旧工具输出）、截图最大边长、默认工作目录、跟随系统代理、跳过 TLS 校验（不推荐）；不发送采样温度等非默认参数，也不接入 Claude / Anthropic 接口；**关于**：版本、数据目录、工作目录、运行账号、端口、打开数据目录、彻底退出 |
 
 界面风格：**默认深色模式，全部控件使用 `bilalgursen/liquid-glass` 的 WebGL2 液态玻璃组件**（`AI-Assistant-Desktop\frontend\src\components\liquid-glass\` 为上游 `skills/liquid-glass` 规定的组件原件，逐字节复制、未做任何修改；全站统一 `liquid` 表面）。玻璃的真实折射、色散、模糊与按压形变由玻璃引擎在 Canvas/WebGL2 中实时渲染，组件本身提供 hover 拉伸、按压形变、下拉液态展开、`GlassActionButton` 的 sweep 过渡与按钮内液滴动画；**背景常驻慢速动效**（深色纯平底色 `#07090c` + 细网格 + 低饱和平涂色块、线框与小圆盘做 `translate3d` / 非等比 `scale` 漂移，13–30 秒交替），玻璃控件随背景持续折射出变化的色散与模糊；`App.tsx` 空闲时每 200ms 通过 `--nova-frame` 触发一次玻璃背景快照（约 5Hz 的背景折射更新）；弹窗打开、指针按下/拖动、滚轮/滚动、按键期间以及松开后的弹簧回稳阶段暂停整页玻璃重绘，避免与交互抢帧。布局面板与消息气泡保持普通半透明深色元素（遵循 skill「玻璃只给控件」），不使用 emoji、渐变大字或渐变深色底。窄屏（<980 侧栏）自动改为覆盖抽屉并提供关闭按钮。运行需要支持 WebGL2 的现代浏览器（如 Edge / Chrome）。
 
@@ -113,14 +113,23 @@
 
 ## 3. 支持的模型协议与提供商
 
-AI Assistant 内置两种协议适配：**OpenAI 兼容**（`/v1/chat/completions`，含流式 tool calls）与 **Anthropic 原生**（`/v1/messages`，含 thinking 与 tool_result 图片）。
+AI Assistant **只支持 OpenAI 兼容协议**（`/v1/chat/completions`，含流式 tool calls），面向国内主流模型优化；**明确不接入任何 Claude / Anthropic API**——提供商类型、接口地址或模型名只要命中 Claude / Anthropic 就会被硬拒绝。
 
 - Base URL 对 OpenAI 兼容协议会自动补全 `/v1`（例如只填 `https://api.deepseek.com` 也能用）。
-- **测试连接**只是调用模型列表接口（`GET /models` 或 Anthropic 的 `GET /v1/models`）；网络错误会给出中文原因（401 Key 无效、402 余额不足、403 无权限、429 限流、超时、证书错误等）。
+- **测试连接**只是调用模型列表接口（`GET /models`）；网络错误会给出中文原因（401 Key 无效、402 余额不足、403 无权限、429 限流、超时、证书错误等）。
 - **账号与余额**：`GET /api/account/balance?provider_id=…` 查询当前提供商的 API Key 余额；目前支持 DeepSeek 官方 `GET /user/balance`（返回 `is_available` 与 `balance_infos` 的 `total_balance` / `granted_balance` / `topped_up_balance`），其他提供商返回“暂不支持”的说明。API Key 仅在后端请求中使用，不会返回给前端。
-- 使用系统提示要求模型遵守的约定：只调用工具列表里的工具、不要尝试提权或修改系统设置、付款/发消息/传文件必须询问用户等——**但这只是提示词约束**，真正的硬边界见第 5 节。
+- 使用系统提示要求模型遵守的约定：只调用 tools 字段实际提供的工具、不要尝试提权或修改系统设置、付款/发消息/传文件必须询问用户等——真正的硬边界见第 5 节。
 
-内置快捷模板：OpenAI、DeepSeek、OpenRouter、Google Gemini（OpenAI 兼容端点）、智谱 GLM、阿里云百炼 Qwen、Moonshot Kimi、硅基流动、Groq、Ollama 本地、LM Studio 本地、Anthropic Claude。任何其他 OpenAI 兼容服务（vLLM、OneAPI、NewAPI、各类中转…）手动填地址即可。
+内置快捷模板：DeepSeek、阿里云百炼 Qwen、Moonshot Kimi、智谱 GLM、豆包 火山方舟、腾讯混元、百度千帆、MiniMax、阶跃星辰 StepFun、硅基流动 SiliconFlow、OpenAI、OpenRouter、Google Gemini（OpenAI 兼容端点）、Groq、Ollama 本地、LM Studio 本地。任何其他 OpenAI 兼容服务（vLLM、OneAPI、NewAPI、各类中转…）手动填地址即可。
+
+### Harness 低折扣优化（`nova/harness.py`）
+
+- **协议与推理状态保真**：完整保存并原样回传 assistant 的 `reasoning_content` 与工具调用 `raw_arguments` 原始字符串，流式工具参数累计完整后再解析；不发送 `temperature` 等非默认采样参数，不使用非官方文本工具协议。
+- **稳定缓存前缀**：静态角色/工作原则/安全边界放在系统提示词最前，当前时间、系统、工作目录、权限、视觉与确认模式等动态环境块放在最后；工具定义顺序固定且不在轮次中增删（除用户改设置）。
+- **上下文预算与压缩**：默认按 128000 token 窗口（可在高级设置调整），约 78% 阈值时优先清理旧工具输出与旧推理、保留当前回合与用户目标；仍超预算时按完整用户回合丢弃最旧历史。工具输出超过 10000 字符时保留头尾、显式标注截断，并把完整输出落盘到 `data/logs/tool_outputs/`。
+- **工具接口防错与去重**：所有工具参数按 JSON Schema 校验（必填、类型、枚举、拒绝未声明字段），错误信息直接说明哪个字段错、允许值是什么并附 Schema；同一工具+同一参数已执行 2 次后，第 3 次调用被拒绝并提示复用结果；参数连续 3 次解析失败也停止重试。
+- **错误分流与重试**：传输暂态错误（429 / 5xx / 超时 / 连接中断）指数退避 + 抖动重试最多 2 次，且仅在尚未输出任何流式内容时重试；401、400、参数/格式/验证失败与拒答不盲目重试。
+- **可观测性与分项统计**：每次模型调用与工具调用追加写入 `data/logs/harness.jsonl`（请求指纹、模型、上下文预算与压缩计数、usage 分项、finish_reason、耗时、工具参数摘要与结果摘要、错误分类）；每轮 `last_stats.usage` 记录 prompt / completion / total / cache read / cache miss / reasoning tokens。
 
 ---
 
@@ -243,7 +252,8 @@ AI-Assistant-Desktop\
 │  ├─ store.py          JSON 持久化（文件锁+原子写+内存缓存）、Windows DPAPI / macOS+Linux AES-256-GCM 加密、提供商/会话/设置 CRUD
 │  ├─ plugins.py        本地插件注册表：plugins/*.json 校验、读写、启停、跨平台占位符安全引用、工具名冲突检查
 │  ├─ events.py         EventBus：每会话事件序列（maxlen 4000）+ 断点续传（SSE since=seq）
-│  ├─ llm.py            OpenAI 兼容 / Anthropic 原生 流式客户端（SSE 解析、thinking、工具调用、错误中文化）
+│  ├─ harness.py        上下文预算压缩、工具输出截断、追踪日志、usage 分项、错误分类
+│  ├─ llm.py            仅 OpenAI 兼容流式客户端（SSE 解析、reasoning_content、工具调用、错误中文化；禁用 Claude / Anthropic）
 │  ├─ agent.py          Agent 主循环（后台线程）：组装消息、流式事件、工具执行、审批等待、停止、步数上限 40、超长输出截断
 │  ├─ safety.py         提权/系统级修改硬拦截、危险命令规则、审批判定（Windows + macOS + Linux）
 │  ├─ netutil.py        统一 SSL 上下文 + Windows 注册表 / macOS `scutil --proxy` 系统代理读取
@@ -280,11 +290,13 @@ cd "<项目目录>"
 & $py tests\test_cross_platform.py
 # 工具层实测（Windows 专用 34 项：shell 中文/超时/提权拦截、文件 6 件套、截图、剪贴板 Unicode、键位解析…）
 & $py tests\test_tools.py
-# Mock 模型全链路（91 项：OpenAI & Anthropic 流式工具调用、SSE、审批、停止、权限、自检保护、背景/余额/自由度/插件…）
+# Mock 模型全链路（98 项：OpenAI 兼容流式工具调用、reasoning_content/raw_arguments 回传、Schema 校验、重复调用保护、SSE、审批、停止、权限、自检保护、背景/余额/自由度/插件…）
 & $py tests\test_agent_loop.py
+# Harness 单元测试（10 项：上下文压缩、输出截断、usage 归一化、禁用 Claude 等）
+& $py tests\test_harness.py
 # 认证与多账号自测（83 项：首次建号校验、scrypt、Cookie、三方式改密、邮箱/短信重置、限流、双账号目录隔离…）
 & $py tests\test_auth.py
-# 本地假模型服务（OpenAI 兼容 /v1 与 Anthropic 原生同在 127.0.0.1:9876）
+# 本地假模型服务（OpenAI 兼容 /v1，127.0.0.1:9876；仅用于自测，不包含任何 Claude / Anthropic 接入）
 & $py tests\mock_llm.py
 ```
 
@@ -320,17 +332,17 @@ bash mobile/ios/build_ipa.sh 2.0.0 20000 "$PWD/ios-out"
 
 正式安装包由 `.github/workflows/release.yml` 在 GitHub Actions 免费公开构建：推送到 `main` 时检查 `nova/__init__.py` 的 `__version__`，若对应 `v<版本>` Release 尚不存在，就并行构建 Windows x64 EXE（`windows-latest`）、macOS x64 DMG（`macos-26-intel`，ad-hoc 签名）、Linux x64 tar.gz 与 .deb（`ubuntu-latest`，含启动烟测）、Android APK（`ubuntu-latest`，Android SDK 命令行工具链 + debug 签名）、iOS 未签名 IPA（`macos-26-intel`，XcodeGen + `CODE_SIGNING_ALLOWED=NO`），全部成功后生成 `SHA256SUMS.txt` 并创建 GitHub Release；版本已发布时普通 `main` 推送只做检查不重复构建，`workflow_dispatch` 可强制重建当前版本。所有产物均未做商业签名/公证；macOS 未单独提供 arm64 DMG，Apple Silicon 经 Rosetta 2 运行 x64 包。
 
-`tests\mock_llm.py` 是一个本地假模型服务（`127.0.0.1:9876`，OpenAI 兼容 `/v1`，Anthropic 原生同端口）：普通文本会调一次 `shell` 输出 `MOCK_OK`；含 `APPROVAL` 会调一条会触发审批的删除命令；含 `SHOT` 会调 `computer screenshot` 并走视觉回填；含 `SLOW` 慢速流式（测停止按钮）；含 `TRIGGER_401` 返回 401；含 `PERM` 用于权限被拒场景；含 `SELFCHECK` 在收到首个工具结果后持续要求 `computer list_windows`，用于验证自检循环保护会在第二次请求后自动停止；含 `PLUGIN` 触发插件工具 `custom_echo` 并回显结果。自测数据目录用完即删，不影响 `data\`。
+`tests\mock_llm.py` 是一个本地假模型服务（`127.0.0.1:9876`，OpenAI 兼容 `/v1`）：普通文本会调一次 `shell` 输出 `MOCK_OK`；含 `APPROVAL` 会调一条会触发审批的删除命令；含 `SHOT` 会调 `computer screenshot` 并走视觉回填；含 `SLOW` 慢速流式（测停止按钮）；含 `TRIGGER_401` 返回 401；含 `PERM` 用于权限被拒场景；含 `SELFCHECK` 在收到首个工具结果后持续要求 `computer list_windows`，用于验证自检循环保护会在第二次请求后自动停止；含 `PLUGIN` 触发插件工具 `custom_echo` 并回显结果；含 `BADARGS` 触发错误字段名的工具参数，验证 Schema 校验返回可操作错误；含 `DUPGUARD` 连续要求同一 shell 调用 3 次，验证第 3 次被重复调用保护拒绝。自测数据目录用完即删，不影响 `data\`。
 
 ---
 
 ## 9. 已知限制与排错
 
-- **模型必须支持工具调用（function calling）**，否则只能聊天不能操控电脑。Anthropic 侧默认 `max_tokens=8192`（可在高级设置调整）。
+- **模型必须支持工具调用（function calling）**，否则只能聊天不能操控电脑。AI Assistant 不发送 `max_tokens` / `temperature` 等非默认采样参数，由厂商按模型调优；也不接入任何 Claude / Anthropic API。
 - **没有管理员权限是设计而非缺陷**：Windows 的 UAC 提权、修改 HKLM/HKCR/HKU、安装系统服务、改系统计划任务，以及 macOS 的 sudo、launchctl、csrutil、spctl 全局关闭、nvram、系统磁盘格式化，Linux 的 sudo、systemctl、mount/umount、系统账户管理、系统包安装卸载都被禁止。
 - **电脑操控的平台差异**：Windows 键鼠输入基于 `SendInput`，只对同一交互式桌面有效；锁屏/切到安全桌面时无法操作。macOS 仅支持截图、键盘输入（`osascript` System Events）、按键、等待、启动应用/文件/URL、读写剪贴板，**不支持鼠标移动/点击/拖拽/滚动与窗口级动作**；需授予「屏幕录制」「辅助功能」权限，首次自动化提示需允许。Linux 支持 screenshot / type / key / wait / launch / clipboard_get / clipboard_set，Wayland 需 `wtype`、`wl-clipboard`、`grim`，X11 需 `xdotool`、`xclip`、`scrot`（或 `gnome-screenshot`/`spectacle`/`import`），同样不支持鼠标与窗口级动作；Wayland 下输入模拟取决于合成器对虚拟键盘协议的支持。
 - **移动端边界**：Android APK 与 iOS IPA 是连接桌面端服务的 WebView / WKWebView 外壳，不包含 Python 运行时，不能脱离桌面端独立运行 AI 任务；手机与电脑需网络互通（同一局域网），通过 `--lan` 开启。Android APK 使用 debug 签名，iOS IPA 未签名，均未上架应用商店；iOS 免费 Apple ID 自签有效期与设备数量受 Apple 限制（通常 7 天需重签），也可用 Safari「添加到主屏幕」PWA 免签名使用。手机浏览器通过 `http://` 局域网地址访问时，Service Worker 可能因非安全上下文不注册，不影响正常使用。
-- 视觉输入依赖模型支持图片消息（OpenAI 兼容的 image_url 或 Anthropic 的 tool_result image）；纯文本模型请关闭「视觉输入」，否则截图不会回传。
+- 视觉输入依赖模型支持 OpenAI 兼容的图片消息（`image_url`）；纯文本模型请关闭「视觉输入」，否则截图不会回传。
 - **背景上传限制**：单文件上限 4GB；只支持本地文件选择（不支持外链 URL）；视频能否播放取决于 Edge / Chrome 对该编码的支持（建议 MP4 / WebM），不转码、不压缩；上传时只写当前账号目录 `background/`，不联网。背景叠有 `#07090c` 约 38% 的纯色暗幕，极亮视频下个别文字的对比度可能下降，可调低亮度或换用较暗素材。
 - **玻璃触感范围**：0–100 默认 60；因为只使用上游组件公开的 props，`GlassTabs` 与 `GlassSelect`（及其下拉弹层）不随触感变化；如果上游以后提供光学 props 可在 `frontend/src/lib/glass-feel.tsx` 中接入，无需改动上游组件文件。
 - **插件限制**：每个插件最多 1 段提示词 + 1 个终端工具（Windows PowerShell / macOS zsh / Linux bash，最多 100 个插件）；参数 Schema 顶层必须是 `object`，占位符 `{{参数名}}` 会按当前平台安全引用（PowerShell 单引号转义 / POSIX `shlex.quote`），命令模板中不要重复包引号；插件工具以当前标准用户权限运行，没有额外沙箱或独立虚拟环境，超时 1–600 秒；插件提示词与自定义指令均受系统硬边界约束。

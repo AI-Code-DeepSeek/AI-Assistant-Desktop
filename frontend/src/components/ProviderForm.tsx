@@ -6,7 +6,6 @@ import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
-  GlassTabs,
 } from '@/components/liquid-glass'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
@@ -278,16 +277,9 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
       <div className={`grid gap-3 ${isEdit ? '' : 'sm:grid-cols-[minmax(0,256px)_minmax(0,1fr)]'}`}>
         <div className="flex min-w-0 flex-col gap-2">
           <span className="text-sm font-medium text-[#dfe6ef]">接口类型</span>
-          <GlassTabs
-            aria-label="接口类型"
-            size="lg"
-            value={type}
-            onValueChange={(v) => setType(v as ProviderType)}
-            options={[
-              { value: 'openai', label: 'OpenAI 兼容' },
-              { value: 'anthropic', label: 'Anthropic 原生' },
-            ]}
-          />
+          <div className="flex min-h-[46px] items-center rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-3.5 text-[13px] leading-snug text-[#c3d0de]">
+            OpenAI 兼容（仅支持此协议，不接入 Claude / Anthropic）
+          </div>
         </div>
         {!isEdit && (
           <div className="min-w-0">

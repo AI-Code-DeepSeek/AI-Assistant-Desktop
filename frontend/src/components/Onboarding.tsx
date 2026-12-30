@@ -41,7 +41,7 @@ export function Onboarding({ onOnboarded }: Props) {
               你自己的模型，操作你自己的电脑。
             </p>
             <p className="mt-3 max-w-[31rem] text-[14px] leading-[1.75] text-[#9aa8ba]">
-              不绑定任何厂商，也不替你填 Key。接入一个 OpenAI 兼容或 Anthropic 原生接口，就可以让 AI Assistant
+              不绑定任何厂商，也不替你填 Key。接入一个 OpenAI 兼容接口（DeepSeek、通义千问、Kimi、智谱 GLM、豆包、腾讯混元、百度文心等国内主流模型均可），就可以让 AI Assistant
               在非管理员权限下操作终端、文件与基础系统功能，并把每一步结果交回给你。
             </p>
 

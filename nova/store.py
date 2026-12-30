@@ -153,8 +153,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "approval_mode": "auto",            # auto | confirm
     "vision": True,                     # 截图作为图片发送给模型
     "max_steps": 40,                    # 单轮最多模型调用次数
-    "temperature": None,                # None = 不发送
-    "anthropic_max_tokens": 8192,
+    "context_window": 128000,           # 模型上下文窗口（tokens），用于预算与 78% 阈值压缩
     "screenshot_max_side": 1600,
     "use_system_proxy": True,           # 跟随系统代理（Windows 注册表 / macOS scutil / 环境变量）
     "insecure_tls": False,              # 极端情况下跳过 TLS 证书校验（不推荐）
@@ -166,7 +165,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "disabled_tools": [],               # 自由度：被停用的工具名列表（内置工具与插件工具共用）
 }
 
-PROVIDER_TYPES = ("openai", "anthropic")
+# 仅支持 OpenAI 兼容协议；明确不接入任何 Claude / Anthropic API。
+PROVIDER_TYPES = ("openai",)
 
 
 def _now() -> float:
@@ -234,22 +234,14 @@ class Store:
                     cur[k] = "confirm" if v == "confirm" else "auto"
                 elif k in ("vision", "use_system_proxy", "insecure_tls", "ultra"):
                     cur[k] = bool(v)
-                elif k == "max_steps":
+                elif k in ("max_steps", "context_window", "screenshot_max_side"):
                     try:
-                        cur[k] = max(1, min(200, int(v)))
-                    except Exception:
-                        pass
-                elif k == "temperature":
-                    if v is None or v == "":
-                        cur[k] = None
-                    else:
-                        try:
-                            cur[k] = max(0.0, min(2.0, float(v)))
-                        except Exception:
-                            pass
-                elif k in ("anthropic_max_tokens", "screenshot_max_side"):
-                    try:
-                        cur[k] = max(256, min(32768 if k == "anthropic_max_tokens" else 4096, int(v)))
+                        if k == "max_steps":
+                            cur[k] = max(1, min(200, int(v)))
+                        elif k == "context_window":
+                            cur[k] = max(8192, min(2_000_000, int(v)))
+                        else:
+                            cur[k] = max(256, min(4096, int(v)))
                     except Exception:
                         pass
                 elif k == "workspace_dir":
@@ -372,7 +364,7 @@ class Store:
     def add_provider(self, data: dict) -> dict:
         ptype = data.get("type", "openai")
         if ptype not in PROVIDER_TYPES:
-            raise ValueError("不支持的提供商类型")
+            raise ValueError("仅支持 OpenAI 兼容接口；已禁用任何 Claude / Anthropic API")
         name = str(data.get("name", "")).strip() or "未命名提供商"
         base_url = str(data.get("base_url", "")).strip().rstrip("/")
         if not base_url:
@@ -401,8 +393,10 @@ class Store:
                     p["name"] = str(data["name"]).strip()
                 if "base_url" in data and str(data["base_url"]).strip():
                     p["base_url"] = str(data["base_url"]).strip().rstrip("/")
-                if data.get("type") in PROVIDER_TYPES:
-                    p["type"] = data["type"]
+                if "type" in data:
+                    if data.get("type") not in PROVIDER_TYPES:
+                        raise ValueError("仅支持 OpenAI 兼容接口；已禁用任何 Claude / Anthropic API")
+                    p["type"] = "openai"
                 if data.get("api_key"):  # 留空 = 保持原 Key
                     p["api_key_enc"] = dpapi_encrypt(str(data["api_key"]).strip())
                 if "models" in data:

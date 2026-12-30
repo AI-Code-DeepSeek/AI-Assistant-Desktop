@@ -166,13 +166,27 @@ class MockHandler(BaseHTTPRequestHandler):
                 self._oa({**base_chunk, "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}, "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]})
                 self._write("data: [DONE]\n\n")
                 return
-            if "PERM" in user_text:
+            if "DUPGUARD" in user_text:
+                n_tool = sum(1 for m in messages if m.get("role") == "tool")
+                if n_tool < 3:
+                    cid = f"call_dup_{n_tool:03d}"
+                    args_json = json.dumps({"command": "Write-Output 'MOCK_OK'"}, ensure_ascii=False)
+                    self._oa({**base_chunk, "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}]})
+                    self._oa({**base_chunk, "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": cid, "type": "function", "function": {"name": "shell", "arguments": args_json}}]}, "finish_reason": None}]})
+                    self._oa({**base_chunk, "usage": {"prompt_tokens": 50, "completion_tokens": 10, "total_tokens": 60}, "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]})
+                    self._write("data: [DONE]\n\n")
+                    return
+                answer = "重复调用保护已生效（DUP_DONE）。"
+            elif "PERM" in user_text:
                 answer = "收到，shell 权限被关闭，我无法执行命令（PERM_DENIED_ACK）。"
             elif "APPROVAL" in user_text:
                 answer = "审批已通过，命令执行完成（APPROVAL_DONE）。"
             elif "PLUGIN" in user_text:
                 tool_content = _extract_text(last) if last_role == "tool" else ""
                 answer = "插件工具结果：" + tool_content[-700:]
+            elif "BADARGS" in user_text:
+                tool_content = _extract_text(last) if last_role == "tool" else ""
+                answer = "参数校验反馈已收到（BADARGS_ACK）：" + tool_content[-400:]
             elif "SHOT" in user_text:
                 answer = "这是你的屏幕截图：可以看到当前桌面上的窗口，任务完成（SHOT_DONE）。"
             else:
@@ -209,6 +223,13 @@ class MockHandler(BaseHTTPRequestHandler):
         elif "SELFCHECK" in user_text:
             tool_name = "computer"
             args_json = json.dumps({"action": "list_windows"}, ensure_ascii=False)
+        elif "BADARGS" in user_text:
+            # 故意使用错误字段名 cmd（正确字段应为 command），验证 Harness 的 Schema 校验会返回可操作错误。
+            tool_name = "shell"
+            args_json = json.dumps({"cmd": "Write-Output X"}, ensure_ascii=False)
+        elif "DUPGUARD" in user_text:
+            tool_name = "shell"
+            args_json = json.dumps({"command": "Write-Output 'MOCK_OK'"}, ensure_ascii=False)
         else:
             command = "Write-Output 'MOCK_OK'"
             tool_name = "shell"

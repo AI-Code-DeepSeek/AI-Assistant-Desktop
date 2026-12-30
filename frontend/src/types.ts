@@ -1,4 +1,5 @@
-export type ProviderType = 'openai' | 'anthropic'
+// AI Assistant 仅支持 OpenAI 兼容协议，禁用任何 Claude / Anthropic API。
+export type ProviderType = 'openai'
 
 export type Provider = {
   id: string
@@ -32,8 +33,7 @@ export type Settings = {
   approval_mode: 'auto' | 'confirm'
   vision: boolean
   max_steps: number
-  temperature: number | null
-  anthropic_max_tokens: number
+  context_window: number
   screenshot_max_side: number
   use_system_proxy: boolean
   insecure_tls: boolean

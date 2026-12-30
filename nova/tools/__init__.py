@@ -323,6 +323,75 @@ def openai_tool_schemas(specs: list[ToolSpec] | None = None) -> list[dict]:
     ]
 
 
+def validate_tool_args(spec: ToolSpec, args: dict) -> list[str]:
+    """按工具 JSON Schema 做严格校验，返回可操作的错误列表（空列表=通过）。
+
+    拒绝未声明字段、类型错误、枚举错误与缺失必填项；错误信息直接告诉模型哪个字段错、
+    允许值是什么，避免模型原样重试或把工具调用解析到不同对象上。
+    """
+    errors: list[str] = []
+    if not isinstance(args, dict):
+        return ["参数必须是 JSON 对象"]
+    schema = spec.parameters if isinstance(spec.parameters, dict) else {}
+    props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    required = schema.get("required") if isinstance(schema.get("required"), list) else []
+    for key in required:
+        if key not in args:
+            p = props.get(key) or {}
+            typ = p.get("type", "any")
+            desc = p.get("description", "")
+            errors.append(f"缺少必填字段 {key}（{typ}）" + (f"：{desc}" if desc else ""))
+    allow_extra = schema.get("additionalProperties") is True
+    for key, val in args.items():
+        if key not in props:
+            if not allow_extra:
+                allowed = "、".join(props.keys()) if props else "（无参数）"
+                errors.append(f"不允许的字段 {key}；允许的字段：{allowed}")
+            continue
+        p = props.get(key) or {}
+        expected = p.get("type")
+        if expected:
+            types = expected if isinstance(expected, list) else [expected]
+            ok = False
+            for t in types:
+                if t == "string":
+                    ok = ok or isinstance(val, str)
+                elif t == "integer":
+                    ok = ok or (isinstance(val, int) and not isinstance(val, bool))
+                elif t == "number":
+                    ok = ok or (isinstance(val, (int, float)) and not isinstance(val, bool))
+                elif t == "boolean":
+                    ok = ok or isinstance(val, bool)
+                elif t == "object":
+                    ok = ok or isinstance(val, dict)
+                elif t == "array":
+                    ok = ok or isinstance(val, list)
+                elif t == "null":
+                    ok = ok or val is None
+                else:
+                    ok = True
+            if not ok:
+                errors.append(f"字段 {key} 类型错误：应为 {'/'.join(str(x) for x in types)}，实际是 {type(val).__name__}")
+        enum = p.get("enum")
+        if isinstance(enum, list) and enum and val not in enum:
+            errors.append(f"字段 {key} 的值 {val!r} 不在允许值内；允许值：{'、'.join(str(x) for x in enum)}")
+    return errors
+
+
+def tool_argument_error(spec: ToolSpec, errors: list[str]) -> str:
+    try:
+        schema_text = json.dumps(spec.parameters or {}, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        schema_text = "{}"
+    if len(schema_text) > 900:
+        schema_text = schema_text[:900] + "…"
+    return (
+        f"错误：工具「{spec.name}」（{spec.label}）参数校验失败："
+        + "；".join(errors)
+        + f"。请严格按以下 JSON Schema 重新调用：{schema_text}"
+    )
+
+
 def execute_tool(name: str, args: dict, ctx: ToolContext) -> ToolResult:
     spec = get_tool_spec(name)
     if spec is None:
@@ -330,6 +399,9 @@ def execute_tool(name: str, args: dict, ctx: ToolContext) -> ToolResult:
         return ToolResult(f"错误：不存在名为 {name} 的工具。可用工具：{available}", is_error=True)
     if not isinstance(args, dict):
         return ToolResult("错误：工具参数必须是 JSON 对象", is_error=True)
+    errors = validate_tool_args(spec, args)
+    if errors:
+        return ToolResult(tool_argument_error(spec, errors), is_error=True)
     try:
         res = spec.handler(args, ctx)
         if not isinstance(res, ToolResult):
