@@ -104,18 +104,14 @@ jobs:
           path: release-assets/AI-Assistant-*-Windows-x64.exe
           if-no-files-found: error
 
-  macos:
+  # GitHub-hosted Apple Silicon runners are capacity-constrained (Dec 2026).
+  # Intel runners are currently much easier to acquire, and the x64 DMG runs on
+  # both Intel Macs and Apple Silicon via Rosetta 2, so this leg is required.
+  macos_x64:
     needs: gate
     if: needs.gate.outputs.build == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x64
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -129,20 +125,21 @@ jobs:
         run: |
           python3 tests/test_cross_platform.py
           uname -m
-      - name: Build macOS APP
+      - name: Build macOS APP (x64)
         run: |
+          set -euo pipefail
           python3 -m PyInstaller --noconfirm --clean --log-level WARN packaging/ai-assistant.spec
           test -d "dist/AI Assistant.app"
-          # 零预算：不购买 Apple Developer ID，只做 ad-hoc 签名，让 Apple Silicon 能直接运行；未公证。
+          # 零预算：不购买 Apple Developer ID，只做 ad-hoc 签名；未公证。
           codesign --force --deep --sign - "dist/AI Assistant.app"
           codesign --verify --deep --strict --verbose=2 "dist/AI Assistant.app"
           ls -la "dist/AI Assistant.app/Contents/MacOS"
-      - name: Smoke test bundled app
+      - name: Smoke test bundled app (x64)
         run: |
           set -euo pipefail
           APP_EXE="dist/AI Assistant.app/Contents/MacOS/AI Assistant"
           chmod +x "$APP_EXE"
-          export NOVA_DATA_DIR="$RUNNER_TEMP/aa-smoke-${{ matrix.arch }}"
+          export NOVA_DATA_DIR="$RUNNER_TEMP/aa-smoke-x64"
           export NOVA_SKIP_ACL=1
           export NOVA_DISABLE_AUTH=1
           "$APP_EXE" --no-window --port 8797 &
@@ -174,32 +171,113 @@ jobs:
             echo "Bundled app did not exit after shutdown"
             exit 1
           fi
-          echo "macOS smoke test passed (${{ matrix.arch }})"
-      - name: Create DMG
+          echo "macOS x64 smoke test passed"
+      - name: Create DMG (x64)
         run: |
           set -euo pipefail
           VERSION="${{ needs.gate.outputs.version }}"
-          ARCH="${{ matrix.arch }}"
           rm -rf dist/dmg
           mkdir -p dist/dmg release-assets
           cp -R "dist/AI Assistant.app" dist/dmg/
           ln -s /Applications dist/dmg/Applications
-          hdiutil create \
-            -volname "AI Assistant" \
-            -srcfolder dist/dmg \
-            -ov -format UDZO \
-            "release-assets/AI-Assistant-${VERSION}-macOS-${ARCH}.dmg"
+          hdiutil create -volname "AI Assistant" -srcfolder dist/dmg -ov -format UDZO \
+            "release-assets/AI-Assistant-${VERSION}-macOS-x64.dmg"
           ls -lh release-assets
-          shasum -a 256 "release-assets/AI-Assistant-${VERSION}-macOS-${ARCH}.dmg"
+          shasum -a 256 "release-assets/AI-Assistant-${VERSION}-macOS-x64.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-${{ matrix.arch }}-dmg
-          path: release-assets/AI-Assistant-*-macOS-${{ matrix.arch }}.dmg
+          name: macos-x64-dmg
+          path: release-assets/AI-Assistant-*-macOS-x64.dmg
+          if-no-files-found: error
+
+  # Native Apple Silicon DMG. Optional: if GitHub has no arm64 runner available
+  # within the timeout, the x64 DMG is still published.
+  macos_arm:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: macos-26
+    timeout-minutes: 14
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r requirements.txt "pyinstaller==6.22.3"
+      - name: Cross-platform tests
+        run: |
+          python3 tests/test_cross_platform.py
+          uname -m
+      - name: Build macOS APP (arm64)
+        run: |
+          set -euo pipefail
+          python3 -m PyInstaller --noconfirm --clean --log-level WARN packaging/ai-assistant.spec
+          test -d "dist/AI Assistant.app"
+          codesign --force --deep --sign - "dist/AI Assistant.app"
+          codesign --verify --deep --strict --verbose=2 "dist/AI Assistant.app"
+          ls -la "dist/AI Assistant.app/Contents/MacOS"
+      - name: Smoke test bundled app (arm64)
+        run: |
+          set -euo pipefail
+          APP_EXE="dist/AI Assistant.app/Contents/MacOS/AI Assistant"
+          chmod +x "$APP_EXE"
+          export NOVA_DATA_DIR="$RUNNER_TEMP/aa-smoke-arm64"
+          export NOVA_SKIP_ACL=1
+          export NOVA_DISABLE_AUTH=1
+          "$APP_EXE" --no-window --port 8797 &
+          PID=$!
+          OK=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8797/api/ping -o "$RUNNER_TEMP/ping.json" 2>/dev/null; then
+              cat "$RUNNER_TEMP/ping.json"; echo
+              OK=1; break
+            fi
+            sleep 0.5
+          done
+          if [ "$OK" != "1" ]; then
+            echo "Bundled app did not respond on /api/ping"
+            kill -9 "$PID" 2>/dev/null || true
+            ls -la "$NOVA_DATA_DIR/logs" 2>/dev/null || true
+            exit 1
+          fi
+          grep -Eq '"version"[[:space:]]*:[[:space:]]*"${{ needs.gate.outputs.version }}"' "$RUNNER_TEMP/ping.json"
+          curl -fsS http://127.0.0.1:8797/ -o "$RUNNER_TEMP/index.html"
+          grep -q 'id="root"' "$RUNNER_TEMP/index.html"
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8797/api/shutdown >/dev/null
+          for i in $(seq 1 40); do
+            if ! kill -0 "$PID" 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          if kill -0 "$PID" 2>/dev/null; then
+            kill -9 "$PID" 2>/dev/null || true
+            echo "Bundled app did not exit after shutdown"
+            exit 1
+          fi
+          echo "macOS arm64 smoke test passed"
+      - name: Create DMG (arm64)
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.gate.outputs.version }}"
+          rm -rf dist/dmg
+          mkdir -p dist/dmg release-assets
+          cp -R "dist/AI Assistant.app" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create -volname "AI Assistant" -srcfolder dist/dmg -ov -format UDZO \
+            "release-assets/AI-Assistant-${VERSION}-macOS-arm64.dmg"
+          ls -lh release-assets
+          shasum -a 256 "release-assets/AI-Assistant-${VERSION}-macOS-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-dmg
+          path: release-assets/AI-Assistant-*-macOS-arm64.dmg
           if-no-files-found: error
 
   publish:
-    needs: [gate, windows, macos]
-    if: needs.gate.outputs.build == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
+    needs: [gate, windows, macos_x64, macos_arm]
+    if: always() && needs.gate.outputs.build == 'true' && needs.windows.result == 'success' && needs.macos_x64.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -214,8 +292,12 @@ jobs:
           VERSION="${{ needs.gate.outputs.version }}"
           ls -lh release-assets
           test -f "release-assets/AI-Assistant-${VERSION}-Windows-x64.exe"
-          test -f "release-assets/AI-Assistant-${VERSION}-macOS-arm64.dmg"
           test -f "release-assets/AI-Assistant-${VERSION}-macOS-x64.dmg"
+          if [ -f "release-assets/AI-Assistant-${VERSION}-macOS-arm64.dmg" ]; then
+            echo "arm64 DMG included"
+          else
+            echo "arm64 DMG not built in this run (runner capacity); x64 DMG covers Intel and Apple Silicon via Rosetta 2)"
+          fi
           (cd release-assets && sha256sum AI-Assistant-* > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
       - name: Publish GitHub Release
