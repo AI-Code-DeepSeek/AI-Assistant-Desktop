@@ -1,0 +1,251 @@
+name: Release AI Assistant
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-assistant-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("nova/__init__.py").read_text(encoding="utf-8")
+          m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
+          assert m, "version not found"
+          print(m.group(1))
+          PY
+          )
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] \
+             && gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; skip rebuilding on ordinary main push."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller==6.22.3"
+      - name: Tests (cross-platform + core)
+        run: |
+          python tests/test_cross_platform.py
+          python tests/test_agent_loop.py
+          python tests/test_auth.py
+      - name: Build Windows EXE
+        run: python -m PyInstaller --noconfirm --clean --log-level WARN packaging/ai-assistant.spec
+      - name: Smoke test EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path (Get-Location) 'dist\AI Assistant.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "EXE not found: $exe" }
+          $tmp = Join-Path $env:RUNNER_TEMP ("aa-smoke-" + [guid]::NewGuid().ToString('N'))
+          $env:NOVA_DATA_DIR = $tmp
+          $env:NOVA_SKIP_ACL = '1'
+          $env:NOVA_DISABLE_AUTH = '1'
+          $p = Start-Process -FilePath $exe -ArgumentList '--no-window','--port','8797' -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Milliseconds 500
+            try {
+              $ping = Invoke-RestMethod -Uri 'http://127.0.0.1:8797/api/ping' -TimeoutSec 1
+              if ($ping.ok -eq $true -and $ping.version -eq '${{ needs.gate.outputs.version }}') { $ok = $true; break }
+            } catch {}
+          }
+          if (-not $ok) { try { Stop-Process -Id $p.Id -Force } catch {}; throw 'EXE did not respond on /api/ping' }
+          $html = (Invoke-WebRequest -Uri 'http://127.0.0.1:8797/' -TimeoutSec 5 -UseBasicParsing).Content
+          if ($html -notmatch 'id="root"') { throw 'Built-in web UI missing' }
+          $body = '{}'
+          Invoke-WebRequest -Uri 'http://127.0.0.1:8797/api/shutdown' -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 5 -UseBasicParsing | Out-Null
+          if (-not $p.WaitForExit(20000)) { try { Stop-Process -Id $p.Id -Force } catch {}; throw 'EXE did not exit after /api/shutdown' }
+          if ($p.ExitCode -ne 0) { throw "EXE exit code $($p.ExitCode)" }
+          Get-Item -LiteralPath $exe | Select-Object FullName, Length
+      - name: Stage release asset
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item -LiteralPath 'dist\AI Assistant.exe' -Destination "release-assets\AI-Assistant-${{ needs.gate.outputs.version }}-Windows-x64.exe"
+          Get-ChildItem release-assets | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: release-assets/AI-Assistant-*-Windows-x64.exe
+          if-no-files-found: error
+
+  macos:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r requirements.txt "pyinstaller==6.22.3"
+      - name: Cross-platform tests
+        run: |
+          python3 tests/test_cross_platform.py
+          uname -m
+      - name: Build macOS APP
+        run: |
+          python3 -m PyInstaller --noconfirm --clean --log-level WARN packaging/ai-assistant.spec
+          test -d "dist/AI Assistant.app"
+          # 零预算：不购买 Apple Developer ID，只做 ad-hoc 签名，让 Apple Silicon 能直接运行；未公证。
+          codesign --force --deep --sign - "dist/AI Assistant.app"
+          codesign --verify --deep --strict --verbose=2 "dist/AI Assistant.app"
+          ls -la "dist/AI Assistant.app/Contents/MacOS"
+      - name: Smoke test bundled app
+        run: |
+          set -euo pipefail
+          APP_EXE="dist/AI Assistant.app/Contents/MacOS/AI Assistant"
+          chmod +x "$APP_EXE"
+          export NOVA_DATA_DIR="$RUNNER_TEMP/aa-smoke-${{ matrix.arch }}"
+          export NOVA_SKIP_ACL=1
+          export NOVA_DISABLE_AUTH=1
+          "$APP_EXE" --no-window --port 8797 &
+          PID=$!
+          OK=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8797/api/ping -o "$RUNNER_TEMP/ping.json" 2>/dev/null; then
+              cat "$RUNNER_TEMP/ping.json"; echo
+              OK=1; break
+            fi
+            sleep 0.5
+          done
+          if [ "$OK" != "1" ]; then
+            echo "Bundled app did not respond on /api/ping"
+            kill -9 "$PID" 2>/dev/null || true
+            ls -la "$NOVA_DATA_DIR/logs" 2>/dev/null || true
+            exit 1
+          fi
+          grep -Eq '"version"[[:space:]]*:[[:space:]]*"${{ needs.gate.outputs.version }}"' "$RUNNER_TEMP/ping.json"
+          curl -fsS http://127.0.0.1:8797/ -o "$RUNNER_TEMP/index.html"
+          grep -q 'id="root"' "$RUNNER_TEMP/index.html"
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8797/api/shutdown >/dev/null
+          for i in $(seq 1 40); do
+            if ! kill -0 "$PID" 2>/dev/null; then break; fi
+            sleep 0.5
+          done
+          if kill -0 "$PID" 2>/dev/null; then
+            kill -9 "$PID" 2>/dev/null || true
+            echo "Bundled app did not exit after shutdown"
+            exit 1
+          fi
+          echo "macOS smoke test passed (${{ matrix.arch }})"
+      - name: Create DMG
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.gate.outputs.version }}"
+          ARCH="${{ matrix.arch }}"
+          rm -rf dist/dmg
+          mkdir -p dist/dmg release-assets
+          cp -R "dist/AI Assistant.app" dist/dmg/
+          ln -s /Applications dist/dmg/Applications
+          hdiutil create \
+            -volname "AI Assistant" \
+            -srcfolder dist/dmg \
+            -ov -format UDZO \
+            "release-assets/AI-Assistant-${VERSION}-macOS-${ARCH}.dmg"
+          ls -lh release-assets
+          shasum -a 256 "release-assets/AI-Assistant-${VERSION}-macOS-${ARCH}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-dmg
+          path: release-assets/AI-Assistant-*-macOS-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+
+  publish:
+    needs: [gate, windows, macos]
+    if: needs.gate.outputs.build == 'true' && !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-*'
+          path: release-assets
+          merge-multiple: true
+      - name: Verify assets and create checksums
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.gate.outputs.version }}"
+          ls -lh release-assets
+          test -f "release-assets/AI-Assistant-${VERSION}-Windows-x64.exe"
+          test -f "release-assets/AI-Assistant-${VERSION}-macOS-arm64.dmg"
+          test -f "release-assets/AI-Assistant-${VERSION}-macOS-x64.dmg"
+          (cd release-assets && sha256sum AI-Assistant-* > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          NOTES=".github/release-notes-v1.0.0.md"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG"
+            if [ "$VERSION" = "1.0.0" ] && [ -f "$NOTES" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "AI Assistant $TAG" --notes-file "$NOTES" --latest
+            fi
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "Creating release $TAG"
+            if [ "$VERSION" = "1.0.0" ] && [ -f "$NOTES" ]; then
+              gh release create "$TAG" release-assets/* \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "AI Assistant $TAG" \
+                --notes-file "$NOTES" \
+                --latest
+            else
+              gh release create "$TAG" release-assets/* \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "AI Assistant $TAG" \
+                --generate-notes \
+                --latest
+            fi
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft,isPrerelease,tagName
