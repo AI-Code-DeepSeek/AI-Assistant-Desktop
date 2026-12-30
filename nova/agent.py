@@ -5,6 +5,9 @@ import base64
 import datetime
 import json
 import logging
+import os
+import platform
+import sys
 import threading
 import time
 import uuid
@@ -165,11 +168,12 @@ def build_system_prompt(ctx: ToolContext, settings: dict) -> str:
         shown = "、".join(disabled[:30]) + ("…" if len(disabled) > 30 else "")
         disabled_note = f"\n- 以下工具已被用户在「自由度」中停用，不要尝试调用：{shown}。"
     tools_section = "\n".join(tool_lines) if tool_lines else "（当前没有可用工具：用户停用了全部工具，请直接说明无法操作。）"
-    prompt = f"""你是 AI Assistant，一个运行在用户 Windows 电脑上的本地 AI Agent（定位类似 Meta Muse 的私人电脑助手），由用户自己配置的模型驱动，拥有对这台电脑很高的控制权。
+    os_label = "Windows" if os.name == "nt" else ("macOS" if sys.platform == "darwin" else platform.system())
+    prompt = f"""你是 AI Assistant，一个运行在用户 {os_label} 电脑上的本地 AI Agent（定位类似 Meta Muse 的私人电脑助手），由用户自己配置的模型驱动，拥有对这台电脑很高的控制权。
 
 ## 环境
 - 当前时间：{now.strftime('%Y-%m-%d %H:%M:%S %A')}（UTC{now.strftime('%z')}）
-- 系统：{__import__('platform').platform()}
+- 系统：{platform.platform()}
 - 当前用户权限：{'管理员（不推荐）' if admin else '标准用户（无管理员权限）'}
 - 工作目录：{ctx.workspace}
 - 截图视觉输入：{vision}
@@ -185,7 +189,7 @@ def build_system_prompt(ctx: ToolContext, settings: dict) -> str:
 - 避免无意义自检，节省用户 token：每个工具调用都要有明确目的；任务已经完成就立即给出最终回答，不要为了“再确认一下”继续调用 screenshot / list_windows / focus_window。
 - 修改已有文件优先 edit_file（精确替换），新文件用 write_file；重要文件改动前先读取确认。
 - 所有路径尽量用绝对路径，避免歧义；下载/生成的文件默认放工作目录。
-- 不要尝试任何需要管理员权限的操作（UAC、runas、修改 HKLM、服务、SYSTEM 计划任务、Defender 设置等）——这些会被硬拦截且注定失败；确实需要时告诉用户手动以管理员身份操作。
+- 不要尝试任何需要管理员权限的操作（Windows 的 UAC、runas、修改 HKLM、服务、SYSTEM 计划任务、Defender 设置；macOS 的 sudo、launchctl、修改系统完整性保护等）——这些会被硬拦截且注定失败；确实需要时告诉用户手动以管理员身份操作。
 - 如果处于「敏感操作确认模式」：涉及对外发送消息/邮件、付款下单、提交表单、删除数据前，先用一句话说明你要做什么并等待用户确认（或依赖系统弹窗）。
 - 回复用中文，简洁清晰：说明你做了什么、结果是什么、关键证据（路径/输出摘要）。不要重复粘贴大段工具输出，不要编造没发生的事。
 - 最终回答用 Markdown，适度使用列表和代码块。"""

@@ -1,8 +1,9 @@
-"""本地插件系统：提示词插件，以及用 PowerShell 命令模板实现的自定义工具。
+"""本地插件系统：提示词插件，以及用终端命令模板实现的自定义工具。
 
 每个插件是 data/plugins/<id>.json，由用户在「模型与设置 → 自由度」中创建，
 也可以直接往 data/plugins 文件夹里放 JSON 文件。AI Assistant 每次构造请求时都会重新读取，
 因此无需重启服务；插件工具复用 shell 的权限与提权硬拦截，在确认模式下每次调用都需要用户授权。
+命令模板在 Windows 上使用 PowerShell 语法，在 macOS 上使用 zsh 语法。
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import logging
 import math
 import os
 import re
+import shlex
 import threading
 import time
 from pathlib import Path
@@ -159,7 +161,7 @@ def _validate_tool(raw: Any, pid: str) -> dict | None:
 
     command = raw.get("command")
     if not isinstance(command, str) or not command.strip():
-        raise ValueError("自定义工具需要填写 PowerShell 命令模板")
+        raise ValueError("自定义工具需要填写终端命令模板（Windows 用 PowerShell，macOS 用 zsh）")
     if len(command) > MAX_COMMAND:
         raise ValueError(f"命令模板过长（上限 {MAX_COMMAND} 字符）")
 
@@ -315,12 +317,14 @@ def plugin_prompts() -> list[dict]:
     return out
 
 
-def _ps_value(value: Any, schema: dict) -> str:
-    """把模型传入的参数变成安全的 PowerShell 字面量（单引号字符串 / 数字 / 布尔值）。"""
+def _shell_quote(value: Any, schema: dict) -> str:
+    """把模型传入的参数变成安全的 shell 字面量（Windows PowerShell / POSIX sh）。"""
     if value is None:
         return "''"
     if isinstance(value, bool):
-        return "$true" if value else "$false"
+        if os.name == "nt":
+            return "$true" if value else "$false"
+        return "true" if value else "false"
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         try:
             if math.isfinite(float(value)) and schema.get("type") in ("number", "integer"):
@@ -336,7 +340,9 @@ def _ps_value(value: Any, schema: dict) -> str:
     text = str(value)
     if text.endswith("\r\n"):
         text = text[:-2]
-    return "'" + text.replace("'", "''") + "'"
+    if os.name == "nt":
+        return "'" + text.replace("'", "''") + "'"
+    return shlex.quote(text)
 
 
 def render_command(template: str, parameters: dict, args: dict) -> str:
@@ -347,7 +353,7 @@ def render_command(template: str, parameters: dict, args: dict) -> str:
     def repl(m: re.Match[str]) -> str:
         name = m.group(1).strip()
         schema = props.get(name) if isinstance(props.get(name), dict) else {}
-        return _ps_value(args.get(name), schema)
+        return _shell_quote(args.get(name), schema)
 
     return _PLACEHOLDER_RE.sub(repl, template)
 

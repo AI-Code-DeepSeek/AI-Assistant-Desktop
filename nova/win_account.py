@@ -1,18 +1,26 @@
-"""读取当前 Windows 登录账号，生成稳定的 AI Assistant 本地账号标识。
+"""读取当前系统登录账号，生成稳定的 AI Assistant 本地账号标识。
 
-AI Assistant 的账号以 Windows 用户 SID 为唯一绑定依据（不依赖可改名的用户名）；
-macOS/Linux 或测试环境通过环境变量 NOVA_WIN_USER / NOVA_WIN_SID 模拟。
+- Windows：以用户 SID 为唯一绑定依据（不依赖可改名的用户名）。
+- macOS：以本机 uid + 用户 GeneratedUID 为绑定依据；无法非交互确认系统账号是否设密，
+  因此保守地按“无系统密码”策略处理：每次启动都要求输入 AI Assistant 密码。
+- 测试或其它平台：可通过环境变量 NOVA_WIN_USER / NOVA_WIN_SID / NOVA_WIN_HAS_PASSWORD 模拟。
 """
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes as wt
 import getpass
 import hashlib
 import os
 import re
+import socket
 import subprocess
+import sys
 from functools import lru_cache
+
+if os.name == "nt":
+    import ctypes.wintypes as wt
+else:  # pragma: no cover - 非 Windows 不加载 Win32 类型
+    wt = None  # type: ignore[assignment]
 
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
@@ -68,20 +76,49 @@ def _windows_sid() -> str:
     return m.group(0) if m else ""
 
 
-class _USER_INFO_1(ctypes.Structure):
-    _fields_ = [
-        ("usri1_name", wt.LPWSTR),
-        ("usri1_password", wt.LPWSTR),
-        ("usri1_password_age", wt.DWORD),
-        ("usri1_priv", wt.DWORD),
-        ("usri1_home_dir", wt.LPWSTR),
-        ("usri1_comment", wt.LPWSTR),
-        ("usri1_flags", wt.DWORD),
-        ("usri1_script_path", wt.LPWSTR),
-    ]
+def _macos_names() -> tuple[str, str]:
+    user = getpass.getuser()
+    domain = socket.gethostname() or "Mac"
+    return user, domain
 
 
-_UF_PASSWD_NOTREQD = 0x0020
+def _macos_sid(user: str) -> str:
+    """macOS 本地账号的稳定标识：mac:<uid>:<GeneratedUID 或 IOPlatformUUID>。"""
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    guid = ""
+    if sys.platform == "darwin":
+        try:
+            out = _run_quiet(["dscl", ".", "-read", f"/Users/{user}", "GeneratedUID"])
+            m = re.search(r"GeneratedUID:\s*([0-9A-Fa-f-]{8,})", out)
+            if m:
+                guid = m.group(1).upper()
+        except Exception:
+            guid = ""
+        if not guid:
+            try:
+                out = _run_quiet(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"])
+                m = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', out)
+                if m:
+                    guid = m.group(1).upper()
+            except Exception:
+                guid = ""
+    return f"mac:{uid}:{guid or user}"
+
+
+if os.name == "nt":
+    class _USER_INFO_1(ctypes.Structure):
+        _fields_ = [
+            ("usri1_name", wt.LPWSTR),
+            ("usri1_password", wt.LPWSTR),
+            ("usri1_password_age", wt.DWORD),
+            ("usri1_priv", wt.DWORD),
+            ("usri1_home_dir", wt.LPWSTR),
+            ("usri1_comment", wt.LPWSTR),
+            ("usri1_flags", wt.DWORD),
+            ("usri1_script_path", wt.LPWSTR),
+        ]
+
+    _UF_PASSWD_NOTREQD = 0x0020
 
 
 def _blank_password_logon_succeeds(user: str, domain: str) -> bool:
@@ -133,31 +170,47 @@ def _blank_password_logon_succeeds(user: str, domain: str) -> bool:
 
 @lru_cache(maxsize=8)
 def windows_identity() -> dict:
-    """返回 {user, domain, sid, account_id, passwordless, detected}。
+    """返回 {user, domain, sid, account_id, passwordless, platform}。
 
-    account_id 是 SID 的单向摘要（win-<16 hex>），Windows 用户名改名后账号目录不变。
-    passwordless=True 表示检测到当前 Windows 账号没有登录密码。
+    account_id 是 sid 的单向摘要（沿用旧前缀 win-<16 hex>，跨平台保持数据目录兼容），
+    系统用户名改名后账号目录不变。passwordless=True 表示当前系统账号没有可用密码保护，
+    此时 AI Assistant 不记住登录状态，每次启动都要输入 AI Assistant 密码。
     """
     user = (os.environ.get("NOVA_WIN_USER") or "").strip()
     domain = (os.environ.get("NOVA_WIN_DOMAIN") or "").strip()
     sid = (os.environ.get("NOVA_WIN_SID") or "").strip()
     if not user or not sid:
-        u, d = _windows_names()
+        if os.name == "nt":
+            u, d = _windows_names()
+            s = _windows_sid()
+        elif sys.platform == "darwin":
+            u, d = _macos_names()
+            s = _macos_sid(u)
+        else:
+            u, d = _macos_names()
+            s = f"local:{u}"
         user = user or u
         domain = domain or d
-        sid = sid or _windows_sid()
+        sid = sid or s
     if not sid:
         sid = f"local:{user}"
     flag = _clean_env_flag("NOVA_WIN_HAS_PASSWORD")
     if flag is not None:
         passwordless = not flag
+    elif os.name == "nt":
+        passwordless = _blank_password_logon_succeeds(user, domain)
+    elif sys.platform == "darwin":
+        # 无法无交互确认 macOS 账号是否设有登录密码，保守按无密码策略处理。
+        passwordless = True
     else:
-        passwordless = _blank_password_logon_succeeds(user, domain) if os.name == "nt" else False
+        passwordless = False
     account_id = "win-" + hashlib.sha256(sid.encode("utf-8")).hexdigest()[:16]
+    platform_name = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
     return {
         "user": user,
         "domain": domain,
         "sid": sid,
         "account_id": account_id,
         "passwordless": bool(passwordless),
+        "platform": platform_name,
     }

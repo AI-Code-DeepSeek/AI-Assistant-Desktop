@@ -44,7 +44,7 @@ function BootScreen({ error }: { error: string | null }) {
           <div className="text-[16px] font-semibold text-[#f1f5f9]">AI Assistant 启动失败</div>
           <p className="mt-2 text-[13.5px] leading-relaxed text-[#b3c0d1]">启动失败：{error}</p>
           <p className="mt-2 text-[13px] leading-relaxed text-[#8492a5]">
-            请查看当前账号数据目录下的 logs\ai-assistant.log，或重新运行「启动AI Assistant.vbs」。
+            请查看当前账号数据目录下的 logs/ai-assistant.log，或重新打开 AI Assistant。
           </p>
         </div>
       ) : (

@@ -1,9 +1,11 @@
-"""终端工具：通过 Windows PowerShell 执行命令（标准用户，禁止提权）。"""
+"""终端工具：Windows 使用 PowerShell，macOS/Linux 使用 zsh/bash（标准用户，禁止提权）。"""
 from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -12,7 +14,7 @@ from .. import safety
 from ..paths import TMP_DIR
 from . import ToolContext, ToolResult
 
-CREATE_NO_WINDOW = 0x08000000
+CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 MAX_OUTPUT = 16000
 
 PREAMBLE = (
@@ -20,6 +22,11 @@ PREAMBLE = (
     "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n"
     "$OutputEncoding = [System.Text.Encoding]::UTF8\n"
     "$ErrorActionPreference = 'Continue'\n"
+)
+
+POSIX_PREAMBLE = (
+    "export LANG=\"${LANG:-en_US.UTF-8}\"\n"
+    "export PYTHONIOENCODING=utf-8\n"
 )
 
 
@@ -49,6 +56,36 @@ def _powershell_exe() -> str:
     if cand.exists():
         return str(cand)
     return shutil.which("powershell") or "powershell.exe"
+
+
+def _posix_shell_exe() -> str:
+    if sys.platform == "darwin":
+        for cand in ("/bin/zsh", "/bin/bash", "/bin/sh"):
+            if Path(cand).exists():
+                return cand
+    return shutil.which("zsh") or shutil.which("bash") or "/bin/sh"
+
+
+def _kill_tree(proc: subprocess.Popen, posix_session: bool) -> None:
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True, creationflags=CREATE_NO_WINDOW, timeout=10,
+            )
+        except Exception:
+            proc.kill()
+        return
+    try:
+        if posix_session:
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
 
 
 def run_shell(args: dict, ctx: ToolContext) -> ToolResult:
@@ -82,40 +119,49 @@ def run_shell(args: dict, ctx: ToolContext) -> ToolResult:
     timeout = max(1.0, min(600.0, timeout))
 
     TMP_DIR.mkdir(parents=True, exist_ok=True)
-    script = TMP_DIR / f"run_{uuid.uuid4().hex[:10]}.ps1"
-    # UTF-8 with BOM，Windows PowerShell 5.1 才能正确识别中文脚本
-    script.write_bytes(b"\xef\xbb\xbf" + (PREAMBLE + command + "\n").encode("utf-8"))
-
     env = os.environ.copy()
     env["NOVA_WORKSPACE"] = str(ctx.workspace)
-    exe = _powershell_exe()
-    cmd = [exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)]
+    env["PYTHONIOENCODING"] = "utf-8"
+    posix_session = False
+
+    if os.name == "nt":
+        script = TMP_DIR / f"run_{uuid.uuid4().hex[:10]}.ps1"
+        # UTF-8 with BOM，Windows PowerShell 5.1 才能正确识别中文脚本
+        script.write_bytes(b"\xef\xbb\xbf" + (PREAMBLE + command + "\n").encode("utf-8"))
+        exe = _powershell_exe()
+        cmd = [exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)]
+        popen_kwargs: dict = {"creationflags": CREATE_NO_WINDOW}
+    else:
+        script = TMP_DIR / f"run_{uuid.uuid4().hex[:10]}.sh"
+        script.write_text(POSIX_PREAMBLE + command + "\n", encoding="utf-8")
+        exe = _posix_shell_exe()
+        cmd = [exe]
+        if exe.endswith("zsh"):
+            cmd.append("-f")
+        cmd.append(str(script))
+        popen_kwargs = {"start_new_session": True}
+        posix_session = True
 
     t0 = time.time()
     timed_out = False
     try:
         proc = subprocess.Popen(
             cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            stdin=subprocess.DEVNULL, env=env, creationflags=CREATE_NO_WINDOW,
+            stdin=subprocess.DEVNULL, env=env, **popen_kwargs,
         )
         try:
             out_b, err_b = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             timed_out = True
-            try:
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                    capture_output=True, creationflags=CREATE_NO_WINDOW, timeout=10,
-                )
-            except Exception:
-                proc.kill()
+            _kill_tree(proc, posix_session)
             try:
                 out_b, err_b = proc.communicate(timeout=5)
             except Exception:
                 out_b, err_b = b"", b""
         rc = proc.returncode
     except Exception as e:
-        return ToolResult(f"错误：无法启动 PowerShell：{e}", is_error=True)
+        shell_name = "PowerShell" if os.name == "nt" else "终端 Shell"
+        return ToolResult(f"错误：无法启动{shell_name}：{e}", is_error=True)
     finally:
         try:
             script.unlink(missing_ok=True)

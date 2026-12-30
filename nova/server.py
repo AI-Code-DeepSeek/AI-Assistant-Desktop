@@ -8,6 +8,8 @@ import mimetypes
 import os
 import platform
 import re
+import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -820,7 +822,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/open_data_dir":
             try:
-                os.startfile(str(DATA_DIR))  # type: ignore[attr-defined]
+                if os.name == "nt":
+                    os.startfile(str(DATA_DIR))  # type: ignore[attr-defined]
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", str(DATA_DIR)])
+                else:
+                    subprocess.Popen(["xdg-open", str(DATA_DIR)])
             except Exception as e:
                 raise RuntimeError(f"无法打开目录：{e}")
             self._send_json({"ok": True})

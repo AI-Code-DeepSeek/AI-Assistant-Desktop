@@ -219,7 +219,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[14px] font-semibold text-[#eef2f7]">AI Assistant 账号与安全</span>
             <span className="rounded-full border border-[#3f6d8e]/60 bg-[#13334a]/40 px-2 py-0.5 text-[11px] text-[#b6d4ea]">
-              与 Windows 账号绑定
+              与系统账号绑定
             </span>
           </div>
           <GlassButton size="md" tint={feel.buttonTint} disabled={pwBusy || profileBusy} onClick={() => void onLogout()}>
@@ -227,12 +227,12 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
           </GlassButton>
         </div>
         <p className="mt-1 text-[12px] leading-relaxed text-[#8492a5]">
-          这个 AI Assistant 账号只属于当前 Windows 用户；聊天、API Key、插件、背景与设置都保存在独立目录，其他 Windows 账号看不到。
+          这个 AI Assistant 账号只属于当前系统用户；聊天、API Key、插件、背景与设置都保存在独立目录，其他系统账号看不到。
         </p>
 
         <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="flex items-baseline justify-between gap-3 rounded-xl border border-white/8 bg-[#070b11]/35 px-3 py-2">
-            <span className="shrink-0 text-[12px] text-[#8492a5]">Windows 账号</span>
+            <span className="shrink-0 text-[12px] text-[#8492a5]">系统账号</span>
             <span className="min-w-0 truncate text-right text-[12.5px] text-[#dbe4ee]" title={`${account.windows_user}${account.windows_domain ? ` @ ${account.windows_domain}` : ''}`}>
               {account.windows_user || '—'}
               {account.windows_domain ? ` @ ${account.windows_domain}` : ''}
@@ -247,7 +247,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
           <div className="flex items-baseline justify-between gap-3 rounded-xl border border-white/8 bg-[#070b11]/35 px-3 py-2">
             <span className="shrink-0 text-[12px] text-[#8492a5]">登录保持</span>
             <span className="min-w-0 truncate text-right text-[12.5px] text-[#dbe4ee]">
-              {passwordless ? '每次启动都要输入 AI Assistant 密码' : '此 Windows 账号下保持登录（30 天）'}
+              {passwordless ? '每次启动都要输入 AI Assistant 密码' : '此系统账号下保持登录（30 天）'}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-3 rounded-xl border border-white/8 bg-[#070b11]/35 px-3 py-2">
@@ -259,7 +259,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
         {passwordless && (
           <div className="mt-3">
             <Notice kind="warn">
-              当前 Windows 账号没有设置登录密码。AI Assistant 已强制你设置 AI Assistant 密码，并且不会长期记住登录状态；建议尽快在 Windows 设置里为电脑账号设置登录密码。AI Assistant 不会也不能在后台修改 Windows 系统密码。
+              当前电脑账号未确认设置系统登录密码。AI Assistant 已强制你设置独立密码，并且不会长期记住登录状态；建议尽快在系统设置里为电脑账号设置登录密码。AI Assistant 不会也不能在后台修改系统密码。
             </Notice>
           </div>
         )}

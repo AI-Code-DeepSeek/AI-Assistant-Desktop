@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -56,6 +57,35 @@ COMPUTER_DESC = """直接操控这台 Windows 电脑的屏幕、鼠标、键盘�
 - launch：path 为程序名（如 notepad.exe）、文件路径或 URL；可选 args 为命令行参数。
 - clipboard_get / clipboard_set：读取 / 写入剪贴板文本（text）。"""
 
+MAC_COMPUTER_DESC = """操控这台 macOS 电脑的屏幕截图、键盘输入、启动应用/文件和剪贴板（当前标准用户权限）。
+首版 macOS 支持 action：screenshot / type / key / wait / launch / clipboard_get / clipboard_set。
+键名用 cmd 作为 Command 键（如 "cmd+c"、"cmd+space"、"cmd+tab"、"cmd+w"），也可用 ctrl / alt / shift；多组快捷键用英文逗号分隔。
+首次使用键盘输入或截图时，需要在「系统设置 → 隐私与安全性 → 辅助功能 / 屏幕录制」中授权。
+鼠标移动、点击、拖拽、滚动与窗口级动作暂不支持；需要图形界面操作时先 screenshot 查看，再用 launch 打开应用并通过 key / type 操作。"""
+
+if os.name != "nt":
+    COMPUTER_DESC = MAC_COMPUTER_DESC
+    _COMPUTER_ACTIONS = ["screenshot", "type", "key", "wait", "launch", "clipboard_get", "clipboard_set"]
+    _SHELL_DESC = (
+        "在 macOS 上用 zsh 执行命令（当前为标准用户，禁止 sudo 提权或修改系统级配置）。"
+        "每次调用都是独立会话，默认工作目录为工作区；返回退出码、标准输出、标准错误。"
+        "适合运行脚本、安装依赖、构建项目、调用命令行工具。"
+    )
+    _SHELL_CMD_DESC = "要执行的 zsh 命令"
+else:
+    _COMPUTER_ACTIONS = [
+        "screenshot", "move", "click", "double_click", "right_click", "middle_click",
+        "drag", "scroll", "type", "key", "wait", "list_windows", "focus_window",
+        "close_window", "minimize_window", "maximize_window", "launch",
+        "clipboard_get", "clipboard_set",
+    ]
+    _SHELL_DESC = (
+        "在 Windows 上用 PowerShell 执行命令（当前为标准用户，无管理员权限，禁止提权或修改系统级配置）。"
+        "每次调用都是独立会话，默认工作目录为工作区；返回退出码、标准输出、标准错误。"
+        "适合运行脚本、安装依赖、构建项目、调用命令行工具。"
+    )
+    _SHELL_CMD_DESC = "要执行的 PowerShell 命令"
+
 TOOL_SPECS: list[ToolSpec] = []
 
 
@@ -64,20 +94,20 @@ def _register(*specs: ToolSpec) -> None:
 
 
 # 延迟导入具体实现（它们会 from . import ToolContext, ToolResult）
-from . import fs_tools, shell_tool, computer_tool, web_tools, system_tools  # noqa: E402
+from . import fs_tools, shell_tool, web_tools, system_tools  # noqa: E402
+if os.name == "nt":
+    from . import computer_tool as computer_impl  # noqa: E402
+else:
+    from . import computer_tool_mac as computer_impl  # noqa: E402
 
 _register(
     ToolSpec(
         name="shell", label="终端命令", icon="terminal", category="shell",
-        description=(
-            "在 Windows 上用 PowerShell 执行命令（当前为标准用户，无管理员权限，禁止提权或修改系统级配置）。"
-            "每次调用都是独立会话，默认工作目录为工作区；返回退出码、标准输出、标准错误。"
-            "适合运行脚本、安装依赖、构建项目、调用命令行工具。"
-        ),
+        description=_SHELL_DESC,
         parameters={
             "type": "object",
             "properties": {
-                "command": {"type": "string", "description": "要执行的 PowerShell 命令"},
+                "command": {"type": "string", "description": _SHELL_CMD_DESC},
                 "cwd": {"type": "string", "description": "可选：工作目录（绝对路径，或相对工作区的路径）"},
                 "timeout": {"type": "integer", "description": "超时秒数，默认 60，最大 600"},
             },
@@ -175,12 +205,7 @@ _register(
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": [
-                        "screenshot", "move", "click", "double_click", "right_click", "middle_click",
-                        "drag", "scroll", "type", "key", "wait", "list_windows", "focus_window",
-                        "close_window", "minimize_window", "maximize_window", "launch",
-                        "clipboard_get", "clipboard_set",
-                    ],
+                    "enum": _COMPUTER_ACTIONS,
                     "description": "要执行的动作",
                 },
                 "x": {"type": "number", "description": "截图坐标 x"},
@@ -198,7 +223,7 @@ _register(
             },
             "required": ["action"],
         },
-        handler=computer_tool.computer_action,
+        handler=computer_impl.computer_action,
     ),
     ToolSpec(
         name="web_fetch", label="网页抓取", icon="globe", category="network",
@@ -228,7 +253,7 @@ _register(
     ),
     ToolSpec(
         name="system_info", label="系统信息", icon="cpu", category="system",
-        description="查看当前系统信息：时间、Windows 版本、用户与权限、CPU/内存/磁盘、屏幕分辨率、前台窗口、工作目录。",
+        description=("查看当前系统信息：时间、" + ("Windows" if os.name == "nt" else "macOS") + " 版本、用户与权限、CPU/内存/磁盘、屏幕分辨率、前台窗口、工作目录。"),
         parameters={"type": "object", "properties": {}},
         handler=system_tools.system_info,
     ),

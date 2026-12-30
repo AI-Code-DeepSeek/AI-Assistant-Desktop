@@ -311,6 +311,7 @@ class AuthService:
         out = {
             "account_id": self._windows.get("account_id") or "",
             "passwordless": bool(self._windows.get("passwordless")),
+            "platform": self._windows.get("platform") or paths.CURRENT_PLATFORM,
         }
         if full:
             out["user"] = self._windows.get("user") or ""
@@ -421,7 +422,7 @@ class AuthService:
             if self.account_exists():
                 # 已有账号文件但损坏时优先报错，而不是误判为已存在
                 self._load_account_unlocked()
-                raise AuthError("该 Windows 账号已创建 AI Assistant 账号，请直接登录", 409)
+                raise AuthError("当前电脑账号已创建 AI Assistant 账号，请直接登录", 409)
             username = validate_username(body.get("username") or self._windows.get("user"))
             email = validate_email(body.get("email"), required=True)
             phone = validate_phone(body.get("phone"), required=False)
@@ -456,7 +457,7 @@ class AuthService:
         with self.lock:
             acct = self._load_account_unlocked()
             if not acct:
-                raise AuthError("该 Windows 账号还没有 AI Assistant 账号，请先创建", 409)
+                raise AuthError("当前电脑账号还没有 AI Assistant 账号，请先创建", 409)
             now = _now()
             if now < self._login_locked_until:
                 wait = max(1, math.ceil(self._login_locked_until - now))
@@ -584,7 +585,7 @@ class AuthService:
         with self.lock:
             acct = self._load_account_unlocked()
             if not acct:
-                raise AuthError("该 Windows 账号还没有 AI Assistant 账号", 404)
+                raise AuthError("当前电脑账号还没有 AI Assistant 账号", 404)
             if channel == "email":
                 target = str(acct.get("email") or "")
                 if not target:
@@ -667,7 +668,7 @@ class AuthService:
         with self.lock:
             acct = self._load_account_unlocked()
             if not acct:
-                raise AuthError("该 Windows 账号还没有 AI Assistant 账号", 404)
+                raise AuthError("当前电脑账号还没有 AI Assistant 账号", 404)
             new_password = validate_new_password(body.get("new_password"), str(acct.get("username") or ""), str(acct.get("email") or ""))
             if channel == "email" and not acct.get("email"):
                 raise AuthError("尚未绑定邮箱")

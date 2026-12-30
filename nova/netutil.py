@@ -1,12 +1,16 @@
-"""网络工具：统一的 SSL 上下文（兼容本机 TLS 代理证书）与 Windows 系统代理读取。"""
+"""网络工具：统一的 SSL 上下文与系统代理读取（Windows 注册表 / macOS scutil）。"""
 from __future__ import annotations
 
+import os
+import re
 import ssl
+import subprocess
+import sys
 import urllib.request
 
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 NovaAgent/1.0"
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 AIAssistant/1.0"
 )
 
 
@@ -23,8 +27,33 @@ def make_ssl_context(insecure: bool = False) -> ssl.SSLContext:
     return ctx
 
 
+def _macos_system_proxy() -> dict[str, str] | None:
+    try:
+        r = subprocess.run(["scutil", "--proxy"], capture_output=True, timeout=3, text=True)
+        if r.returncode != 0:
+            return None
+        cfg: dict[str, str] = {}
+        for line in (r.stdout or "").splitlines():
+            m = re.match(r"\s*([A-Za-z0-9]+)\s*:\s*(\S+)\s*$", line)
+            if m:
+                cfg[m.group(1)] = m.group(2).strip('"')
+        proxies: dict[str, str] = {}
+        for proto in ("HTTP", "HTTPS"):
+            if cfg.get(f"{proto}Enable") == "1" and cfg.get(f"{proto}Proxy"):
+                host = cfg[f"{proto}Proxy"]
+                port = cfg.get(f"{proto}Port") or "80"
+                proxies[proto.lower()] = f"http://{host}:{port}"
+        return proxies or None
+    except Exception:
+        return None
+
+
 def read_system_proxy() -> dict[str, str] | None:
-    """读取当前用户 IE/系统代理设置（Clash、V2Ray 等“系统代理”模式）。"""
+    """读取当前用户系统代理设置（Windows 注册表 / macOS scutil；环境变量代理由 urllib 自动处理）。"""
+    if sys.platform == "darwin":
+        return _macos_system_proxy()
+    if os.name != "nt":
+        return None
     try:
         import winreg
         key = winreg.OpenKey(

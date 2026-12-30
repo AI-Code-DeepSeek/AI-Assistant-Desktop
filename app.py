@@ -1,4 +1,4 @@
-"""AI Assistant 启动入口：启动本地服务 + 用 Edge 应用模式打开独立窗口（无地址栏）。
+"""AI Assistant 启动入口：启动本地服务 + 打开独立窗口（Windows 用 Edge 应用模式；macOS 用 Chrome/Edge 应用模式或默认浏览器）。
 
 用法：
   py -3.14 app.py              # 正常启动（启动服务并打开窗口；窗口关闭后服务仍在后台）
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-import ctypes.wintypes as wt
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -21,8 +20,11 @@ import time
 import urllib.request
 from pathlib import Path
 
+if os.name == "nt":
+    import ctypes.wintypes as wt
+
 ROOT = Path(__file__).resolve().parent
-if str(ROOT) not in sys.path:
+if not getattr(sys, "frozen", False) and str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from nova import __version__, paths  # noqa: E402
@@ -52,6 +54,8 @@ def _setup_logging() -> None:
 
 
 def _dpi_aware() -> None:
+    if os.name != "nt":
+        return
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
@@ -107,6 +111,8 @@ def _find_edge() -> str | None:
 
 def _logical_workarea() -> tuple[int, int, int, int]:
     """返回逻辑像素（DIP）下的屏幕工作区 (x, y, w, h)。"""
+    if os.name != "nt":
+        return (0, 0, 1440, 900)
     user32 = ctypes.windll.user32
     rect = wt.RECT()
     ok = user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0)
@@ -120,9 +126,59 @@ def _logical_workarea() -> tuple[int, int, int, int]:
     return (0, 0, 1280, 800)
 
 
+def _find_mac_browser() -> str | None:
+    """macOS 上优先使用已安装的 Chrome / Edge / Brave / Chromium，以 --app 模式打开独立窗口。"""
+    home = Path(os.environ.get("HOME", str(Path.home())))
+    rels = [
+        ("Google Chrome.app/Contents/MacOS/Google Chrome"),
+        ("Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        ("Brave Browser.app/Contents/MacOS/Brave Browser"),
+        ("Chromium.app/Contents/MacOS/Chromium"),
+    ]
+    for base in (Path("/Applications"), home / "Applications"):
+        for rel in rels:
+            cand = base / rel
+            if cand.exists():
+                return str(cand)
+    return None
+
+
 def launch_window(port: int) -> None:
-    """用 Edge 应用模式（无地址栏、独立窗口、独立配置目录）打开 AI Assistant。"""
+    """打开 AI Assistant 独立窗口：Windows 用 Edge --app，macOS 用 Chrome/Edge --app 或默认浏览器。"""
     url = f"http://127.0.0.1:{port}/"
+    if sys.platform == "darwin":
+        _, _, wa_w, wa_h = _logical_workarea()
+        win_w = max(1000, min(1500, wa_w - 32))
+        win_h = max(680, min(960, wa_h - 32))
+        browser = _find_mac_browser()
+        if browser:
+            args = [
+                browser,
+                f"--app={url}",
+                f"--user-data-dir={paths.EDGE_PROFILE_DIR}",
+                f"--window-size={win_w},{win_h}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-sync",
+                "--disable-extensions",
+                "--disable-background-mode",
+                "--no-service-autorun",
+            ]
+            try:
+                subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+                logging.getLogger("nova.app").info("macOS Chromium app window launched: %s (%dx%d)", url, win_w, win_h)
+                return
+            except Exception:
+                logging.getLogger("nova.app").exception("launch macOS Chromium failed, fallback to default browser")
+        try:
+            subprocess.Popen(["open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+            logging.getLogger("nova.app").info("macOS default browser opened: %s", url)
+        except Exception:
+            logging.getLogger("nova.app").exception("open default browser failed, fallback to webbrowser")
+            import webbrowser
+            webbrowser.open(url)
+        return
+
     edge = _find_edge()
     if not edge:
         import webbrowser

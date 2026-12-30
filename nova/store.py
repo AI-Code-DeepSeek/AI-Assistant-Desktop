@@ -1,17 +1,18 @@
-"""本地数据存储：设置、提供商（API Key 用 Windows DPAPI 加密）、会话。
+"""本地数据存储：设置、提供商（API Key 加密保存）、会话。
 
-所有数据保存在 AI-Assistant/data/ 下；API Key 以当前 Windows 用户为密钥加密，
-明文永远不会写入磁盘，也不会发送给前端（前端只拿到掩码提示）。
+所有数据保存在账号独立目录下：Windows 使用 DPAPI 加密；macOS / Linux 使用
+本机随机密钥 + AES-256-GCM 加密（密钥文件仅当前用户可读）。明文永远不会写入磁盘，
+也不会发送给前端（前端只拿到掩码提示）。
 """
 from __future__ import annotations
 
 import base64
 import copy
 import ctypes
-import ctypes.wintypes as wt
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import uuid
@@ -21,45 +22,101 @@ from typing import Any
 from . import paths
 
 # --------------------------------------------------------------------------- #
-# Windows DPAPI（CryptProtectData / CryptUnprotectData）
+# Windows DPAPI（CryptProtectData / CryptUnprotectData）；非 Windows 使用 AES-GCM
 # --------------------------------------------------------------------------- #
-class _DATA_BLOB(ctypes.Structure):
-    _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_byte))]
+if os.name == "nt":
+    import ctypes.wintypes as wt
+
+    class _DATA_BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+    _crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    _crypt32.CryptProtectData.argtypes = [
+        ctypes.POINTER(_DATA_BLOB), wt.LPCWSTR, ctypes.POINTER(_DATA_BLOB),
+        ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(_DATA_BLOB),
+    ]
+    _crypt32.CryptProtectData.restype = wt.BOOL
+    _crypt32.CryptUnprotectData.argtypes = [
+        ctypes.POINTER(_DATA_BLOB), ctypes.POINTER(wt.LPWSTR), ctypes.POINTER(_DATA_BLOB),
+        ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(_DATA_BLOB),
+    ]
+    _crypt32.CryptUnprotectData.restype = wt.BOOL
+    _kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    _kernel32.LocalFree.restype = ctypes.c_void_p
+
+    def _blob_in(data: bytes) -> tuple[_DATA_BLOB, Any]:
+        buf = ctypes.create_string_buffer(data, len(data))
+        blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+        return blob, buf
+
+    def _blob_out(blob: _DATA_BLOB) -> bytes:
+        try:
+            return ctypes.string_at(blob.pbData, blob.cbData)
+        finally:
+            _kernel32.LocalFree(ctypes.cast(blob.pbData, ctypes.c_void_p))
 
 
-_crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
-_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-_crypt32.CryptProtectData.argtypes = [
-    ctypes.POINTER(_DATA_BLOB), wt.LPCWSTR, ctypes.POINTER(_DATA_BLOB),
-    ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(_DATA_BLOB),
-]
-_crypt32.CryptProtectData.restype = wt.BOOL
-_crypt32.CryptUnprotectData.argtypes = [
-    ctypes.POINTER(_DATA_BLOB), ctypes.POINTER(wt.LPWSTR), ctypes.POINTER(_DATA_BLOB),
-    ctypes.c_void_p, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(_DATA_BLOB),
-]
-_crypt32.CryptUnprotectData.restype = wt.BOOL
-_kernel32.LocalFree.argtypes = [ctypes.c_void_p]
-_kernel32.LocalFree.restype = ctypes.c_void_p
+_LOCAL_ENC_PREFIX = "enc:"
+_LOCAL_ENC_AAD = b"AI Assistant provider secret v1"
+_LOCAL_KEY_FILE = paths.DATA_DIR / ".secret.key"
+_LOCAL_KEY_LOCK = threading.Lock()
 
 
-def _blob_in(data: bytes) -> tuple[_DATA_BLOB, Any]:
-    buf = ctypes.create_string_buffer(data, len(data))
-    blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
-    return blob, buf
+def _local_key() -> bytes:
+    """非 Windows 平台的本地 AES-256 密钥（位于 700 账号目录内，文件权限 600）。"""
+    with _LOCAL_KEY_LOCK:
+        try:
+            if _LOCAL_KEY_FILE.exists():
+                raw = _LOCAL_KEY_FILE.read_bytes()
+                if len(raw) == 32:
+                    return raw
+                raise OSError("本地加密密钥文件损坏")
+            _LOCAL_KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+            raw = secrets.token_bytes(32)
+            fd = os.open(str(_LOCAL_KEY_FILE), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            try:
+                os.write(fd, raw)
+            finally:
+                os.close(fd)
+            try:
+                os.chmod(_LOCAL_KEY_FILE, 0o600)
+            except Exception:
+                pass
+            return raw
+        except Exception:
+            raise
 
 
-def _blob_out(blob: _DATA_BLOB) -> bytes:
+def _aes_encrypt(plain: str) -> str:
     try:
-        return ctypes.string_at(blob.pbData, blob.cbData)
-    finally:
-        _kernel32.LocalFree(ctypes.cast(blob.pbData, ctypes.c_void_p))
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except Exception as e:  # pragma: no cover - 仅非 Windows 且缺少依赖时
+        raise OSError("缺少加密组件 cryptography，请先运行 pip install cryptography") from e
+    nonce = os.urandom(12)
+    ct = AESGCM(_local_key()).encrypt(nonce, plain.encode("utf-8"), _LOCAL_ENC_AAD)
+    return _LOCAL_ENC_PREFIX + base64.b64encode(nonce + ct).decode("ascii")
+
+
+def _aes_decrypt(token: str) -> str:
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        raw = base64.b64decode(token[len(_LOCAL_ENC_PREFIX):])
+        nonce, ct = raw[:12], raw[12:]
+        if len(nonce) != 12 or not ct:
+            return ""
+        return AESGCM(_local_key()).decrypt(nonce, ct, _LOCAL_ENC_AAD).decode("utf-8", "replace")
+    except Exception:
+        return ""
 
 
 def dpapi_encrypt(plain: str) -> str:
+    """兼容入口：Windows 用 DPAPI，其它平台用本机密钥 AES-GCM。"""
     if not plain:
         return ""
+    if os.name != "nt":
+        return _aes_encrypt(plain)
     blob, _buf = _blob_in(plain.encode("utf-8"))
     out = _DATA_BLOB()
     if not _crypt32.CryptProtectData(ctypes.byref(blob), "AI Assistant", None, None, None, 0x01, ctypes.byref(out)):
@@ -70,9 +127,13 @@ def dpapi_encrypt(plain: str) -> str:
 def dpapi_decrypt(token: str) -> str:
     if not token:
         return ""
+    if token.startswith(_LOCAL_ENC_PREFIX):
+        return _aes_decrypt(token)
     if not token.startswith("dpapi:"):
         # 兼容手工写入的明文（不推荐）
         return token
+    if os.name != "nt":
+        return ""
     try:
         raw = base64.b64decode(token[6:])
         blob, _buf = _blob_in(raw)
@@ -95,7 +156,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "temperature": None,                # None = 不发送
     "anthropic_max_tokens": 8192,
     "screenshot_max_side": 1600,
-    "use_system_proxy": True,           # 跟随 Windows 系统代理（科学上网场景）
+    "use_system_proxy": True,           # 跟随系统代理（Windows 注册表 / macOS scutil / 环境变量）
     "insecure_tls": False,              # 极端情况下跳过 TLS 证书校验（不推荐）
     "workspace_dir": "",                # 空 = data/workspace
     "glass_touch": 60,                  # Liquid Glass 触感 0–100（越大越接近原生 Apple）

@@ -190,8 +190,8 @@ export function AuthScreen({ status, onAuthed }: Props) {
   }
 
   const sidePoints = [
-    { n: '01', title: '按 Windows 账号自动绑定', desc: '每个 Windows 用户第一次启动 AI Assistant 时，只创建并进入自己的本地账号与独立数据目录。' },
-    { n: '02', title: '密码强制设置', desc: '每个 AI Assistant 账号都必须设置密码；电脑账号本身没有密码时，每次启动都要输入 AI Assistant 密码。' },
+    { n: '01', title: '按电脑账号自动绑定', desc: '每个电脑用户第一次启动 AI Assistant 时，只创建并进入自己的本地账号与独立数据目录。' },
+    { n: '02', title: '密码强制设置', desc: '每个 AI Assistant 账号都必须设置密码；系统账号没有可用密码保护时，每次启动都要输入 AI Assistant 密码。' },
     { n: '03', title: '用户名随时改，改密要验证', desc: '用户名无需额外验证即可修改；改密码必须验证旧密码、邮箱或中国大陆手机号。' },
   ]
 
@@ -215,15 +215,14 @@ export function AuthScreen({ status, onAuthed }: Props) {
 
         <div className="grid flex-1 items-center gap-7 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-10">
           <section className="hidden lg:block">
-            <p className="text-[12px] font-medium tracking-[0.2em] text-[#8fa3b8]">一个 Windows 账号，一份独立的 AI Assistant</p>
+            <p className="text-[12px] font-medium tracking-[0.2em] text-[#8fa3b8]">一个电脑账号，一份独立的 AI Assistant</p>
             <h1 className="mt-3 text-[42px] leading-[1.06] font-semibold tracking-[-0.04em] text-[#f5f7fa] xl:text-[50px]">
               你的账号，
               <br />
               只属于这台电脑上的你。
             </h1>
             <p className="mt-4 max-w-[30rem] text-[14px] leading-[1.75] text-[#9aa8ba]">
-              下载浏览器包本身无法读取 Windows 账号；AI Assistant 在首次启动时读取当前 Windows 账号并绑定，每个 Windows
-              用户拥有独立的聊天、密钥、插件与设置。
+              下载或安装包本身不会上传账号信息；AI Assistant 在首次启动时读取当前电脑账号并绑定，每个系统用户拥有独立的聊天、密钥、插件与设置。
             </p>
             <div className="mt-5 max-w-[33rem] border-t border-white/10">
               {sidePoints.map((p) => (
@@ -245,18 +244,18 @@ export function AuthScreen({ status, onAuthed }: Props) {
             {mode === 'setup' && (
               <form className="flex flex-col gap-3.5" onSubmit={submitSetup} noValidate>
                 <div>
-                  <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">为当前 Windows 账号创建 AI Assistant 账号</h2>
+                  <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">为当前电脑账号创建 AI Assistant 账号</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[#93a0b2]">
-                    已读取 Windows 账号 <span className="font-medium text-[#dbe4ee]">{winUser || '当前用户'}</span>
+                    已读取电脑账号 <span className="font-medium text-[#dbe4ee]">{winUser || '当前用户'}</span>
                     （{status.windows.account_id || '本地账号'}）。以下姓名是 AI Assistant 内的用户名，可随时修改。
                   </p>
                 </div>
 
                 {winPasswordless && (
                   <Notice kind="warn">
-                    <strong className="font-semibold">当前 Windows 账号没有设置登录密码。</strong>
-                    你必须为 AI Assistant 设置密码（强制要求），且每次启动都要输入它；同时建议尽快在 Windows 设置里为电脑账号设置登录密码。AI Assistant
-                    不会也不能在后台替你修改 Windows 系统密码。
+                    <strong className="font-semibold">当前电脑账号可能没有系统登录密码保护。</strong>
+                    你必须为 AI Assistant 设置独立密码（强制要求），且每次启动都要输入它；同时建议尽快在系统设置里为电脑账号设置登录密码。AI Assistant
+                    不会也不能在后台替你修改系统密码。
                   </Notice>
                 )}
 
@@ -326,7 +325,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
 
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
                   <p className="max-w-[17rem] text-[11.5px] leading-relaxed text-[#7f8da0]">
-                    密码只以 scrypt 哈希保存在本机账号目录；数据目录按 Windows 账号隔离。
+                    密码只以 scrypt 哈希保存在本机账号目录；数据目录按电脑账号隔离。
                   </p>
                   <GlassButton
                     type="submit"
@@ -346,14 +345,14 @@ export function AuthScreen({ status, onAuthed }: Props) {
                 <div>
                   <h2 className="text-[21px] font-semibold tracking-[-0.015em] text-[#f2f5f9]">输入 AI Assistant 密码</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-[#93a0b2]">
-                    此 AI Assistant 账号与此 Windows 账号绑定，聊天记录、API Key 与插件只保存在对应的独立目录中。
+                    此 AI Assistant 账号与此电脑账号绑定，聊天记录、API Key 与插件只保存在对应的独立目录中。
                   </p>
                 </div>
 
                 {winPasswordless && (
                   <Notice kind="warn">
-                    当前 Windows 账号没有设置登录密码：AI Assistant 不会记住登录状态，每次启动或关闭窗口后重新打开都需要输入 AI Assistant
-                    密码。建议为 Windows 账号设置登录密码。
+                    当前电脑账号未确认设置系统登录密码：AI Assistant 不会长期记住登录状态，每次启动或关闭窗口后重新打开都需要输入 AI Assistant
+                    密码。建议为电脑账号设置系统登录密码。
                   </Notice>
                 )}
 
@@ -388,7 +387,7 @@ export function AuthScreen({ status, onAuthed }: Props) {
                   </GlassButton>
                 </div>
                 <p className="text-[11.5px] leading-relaxed text-[#7f8da0]">
-                  想切换 Windows 用户？请退出当前 Windows 账号，用另一个 Windows 账号登录后再运行「启动AI Assistant.vbs」，两个账号的数据互不相通。
+                  想切换电脑用户？请退出当前系统账号，用另一个系统账号登录后再重新打开 AI Assistant，两个账号的数据互不相通。
                 </p>
               </form>
             )}

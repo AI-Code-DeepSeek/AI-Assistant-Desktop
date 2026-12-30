@@ -10,8 +10,8 @@ type Props = {
 
 const POINTS = [
   { n: '01', title: '不内置任何模型', desc: '接口地址、API Key、模型清单全部由你自己填写，随时可换。' },
-  { n: '02', title: '对这台电脑有完整控制权', desc: '终端、文件、屏幕、鼠标键盘、窗口与剪贴板，都能在你的授权范围内直接操作。' },
-  { n: '03', title: '本地优先，数据留在这里', desc: '聊天记录与密钥只存在本机 data 目录；API Key 经 Windows DPAPI 加密。' },
+  { n: '02', title: '对这台电脑有完整控制权', desc: '终端、文件、网页、剪贴板与基础键鼠操作，都能在你的授权范围内直接操作。' },
+  { n: '03', title: '本地优先，数据留在这里', desc: '聊天记录与密钥只存在本机账号目录；API Key 经系统安全加密保存。' },
 ]
 
 export function Onboarding({ onOnboarded }: Props) {
@@ -42,7 +42,7 @@ export function Onboarding({ onOnboarded }: Props) {
             </p>
             <p className="mt-3 max-w-[31rem] text-[14px] leading-[1.75] text-[#9aa8ba]">
               不绑定任何厂商，也不替你填 Key。接入一个 OpenAI 兼容或 Anthropic 原生接口，就可以让 AI Assistant
-              在非管理员权限下操作终端、文件、屏幕与键鼠，并把每一步结果交回给你。
+              在非管理员权限下操作终端、文件与基础系统功能，并把每一步结果交回给你。
             </p>
 
             <div className="mt-6 max-w-[33rem] border-t border-white/10">
@@ -57,7 +57,7 @@ export function Onboarding({ onOnboarded }: Props) {
               ))}
             </div>
             <p className="mt-4 max-w-[33rem] text-[12px] leading-relaxed text-[#7f8da0]">
-              AI Assistant 以当前 Windows 标准用户权限运行，不请求管理员提权；涉及敏感操作时可按你的设置逐一确认。
+              AI Assistant 以当前系统标准用户权限运行，不请求管理员提权；涉及敏感操作时可按你的设置逐一确认。
             </p>
           </section>
 

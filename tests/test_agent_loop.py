@@ -110,9 +110,10 @@ def main() -> int:
         st, r = api("POST", "/api/providers", {"name": "Mock OpenAI", "type": "openai", "base_url": mock_base + "/v1", "api_key": "mock-secret-key-1234", "models": ["mock-gpt"]})
         oa_pid = r["provider"]["id"]
         check("添加 OpenAI 兼容提供商（Key 掩码）", r["provider"]["has_key"] and r["provider"]["key_hint"].endswith("1234") and "secret" not in json.dumps(r), r)
-        # 磁盘上 Key 必须是 DPAPI 密文
+        # 磁盘上 Key 必须是系统安全密文（Windows DPAPI / 其他平台 AES-256-GCM）
         prov_raw = (TEST_DATA / "providers.json").read_text(encoding="utf-8")
-        check("API Key 落盘为 DPAPI 密文", "mock-secret-key-1234" not in prov_raw and "dpapi:" in prov_raw)
+        expected_prefix = "dpapi:" if os.name == "nt" else "enc:"
+        check("API Key 落盘为加密密文", "mock-secret-key-1234" not in prov_raw and expected_prefix in prov_raw)
 
         st, r = api("POST", "/api/providers", {"name": "Mock Claude", "type": "anthropic", "base_url": mock_base, "api_key": "ant-key-5678", "models": ["claude-mock"]})
         an_pid = r["provider"]["id"]

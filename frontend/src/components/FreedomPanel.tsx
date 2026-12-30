@@ -116,7 +116,7 @@ function validateDraft(d: PluginDraft): string {
       return '工具名需为 3–40 位小写字母、数字或下划线，并以字母开头'
     }
     if (!d.toolDesc.trim()) return '请填写工具说明，让模型知道什么时候该调用它'
-    if (!d.toolCommand.trim()) return '请填写 PowerShell 命令模板'
+    if (!d.toolCommand.trim()) return '请填写终端命令模板'
     try {
       const obj = JSON.parse(d.toolParams || '{}')
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return '参数 Schema 必须是 JSON 对象'
@@ -307,7 +307,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
   return (
     <div className="flex flex-col gap-3.5">
       <p className="text-[12.5px] leading-relaxed text-[#8492a5]">
-        把 AI Assistant 拆成可以自由拼装的积木：自己写系统指令、随时停用任意工具、用插件扩展提示词和 PowerShell 工具。
+        把 AI Assistant 拆成可以自由拼装的积木：自己写系统指令、随时停用任意工具、用插件扩展提示词和终端工具。
         自定义指令与工具开关点「保存自由度设置」生效；插件即时生效。标准用户与禁止提权的硬边界仍然有效。
       </p>
 
@@ -417,7 +417,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
           <div>
             <div className="text-[13px] font-medium text-[#dfe6ef]">插件</div>
             <p className="mt-0.5 max-w-[30rem] text-[11.5px] leading-relaxed text-[#8492a5]">
-              万物皆插件：每个插件都可以携带提示词、并注册一个 PowerShell 工具。也可以直接把 JSON 文件放进
+              万物皆插件：每个插件都可以携带提示词、并注册一个终端工具（Windows PowerShell / macOS zsh）。也可以直接把 JSON 文件放进
               data/plugins，AI Assistant 无需重启就会读取。
             </p>
           </div>
@@ -571,7 +571,7 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
                 size="sm"
                 color={ACCENT_COLOR}
                 swell={feel.checkboxSwell}
-                label="同时注册自定义工具（PowerShell）"
+                label="同时注册自定义工具（终端命令）"
                 description="模型会像调用内置工具一样调用它；需要「终端命令」权限，在确认模式下每次调用都会请求你授权。"
                 checked={draft.hasTool}
                 onChange={toggleToolOption}
@@ -645,20 +645,20 @@ export function FreedomPanel({ settings, plugins, toolLabels, refreshState, onAs
                     onChange={(e) => updateDraft({ toolParams: e.target.value })}
                   />
                 </Field>
-                <Field label="PowerShell 命令模板">
+                <Field label="终端命令模板（Windows PowerShell / macOS zsh）">
                   <textarea
-                    aria-label="PowerShell 命令模板"
+                    aria-label="终端命令模板"
                     className={`${TEXTAREA_CLASS} font-mono text-[12px]`}
                     rows={5}
                     spellCheck={false}
-                    placeholder={'Write-Output ("结果：" + {{text}})'}
+                    placeholder={'echo "结果：{{text}}"'}
                     value={draft.toolCommand}
                     onChange={(e) => updateDraft({ toolCommand: e.target.value })}
                   />
                 </Field>
                 <p className="text-[11.5px] leading-relaxed text-[#7f8da0]">
                   用 <span className="font-mono text-[#cbd6e3]">{'{{参数名}}'}</span>{' '}
-                  插入参数；占位符会自动变成带引号的 PowerShell 字面量（字符串里的单引号会转义成两个），数字与布尔值按字面量输出，
+                  插入参数；占位符会自动变成对应平台的安全字面量（Windows PowerShell 单引号转义，macOS zsh 用 shlex 引号），数字与布尔值按字面量输出，
                   所以外面不要再包一层引号。命令以当前标准用户运行，提权与系统级修改仍会被硬拦截。
                 </p>
               </div>

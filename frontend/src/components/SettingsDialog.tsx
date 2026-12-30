@@ -398,7 +398,7 @@ export function SettingsDialog({
   function shutdown() {
     onAskConfirm({
       title: '彻底退出 AI Assistant？',
-      description: '后台服务将停止，未完成的任务会中断；需要重新运行「启动AI Assistant.vbs」才能再次打开。',
+      description: '后台服务将停止，未完成的任务会中断；需要重新打开 AI Assistant 才能再次使用。',
       confirmLabel: '彻底退出',
       destructive: true,
       action: onShutdown,
@@ -480,7 +480,7 @@ export function SettingsDialog({
                     )}
                   </div>
                   <p className="mt-1 text-[12px] leading-relaxed text-[#8492a5]">
-                    以下为当前模型提供商的账号信息；AI Assistant 本地账号与当前 Windows 账号绑定，数据独立保存，API Key 仅以掩码显示。
+                    以下为当前模型提供商的账号信息；AI Assistant 本地账号与当前系统账号绑定，数据独立保存，API Key 仅以掩码显示。
                   </p>
                   <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {rows.map((row) => (
@@ -1046,9 +1046,9 @@ export function SettingsDialog({
                 <div>
                   <div className="text-[15px] font-semibold text-[#f1f5f9]">AI Assistant {state.version}</div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[#93a1b3]">
-                    运行在你这台 Windows 电脑上的自控 AI Agent。不内置任何模型，所有模型请求只发往你自己配置的提供商接口。
+                    运行在你这台电脑上的自控 AI Agent（支持 Windows 与 macOS）。不内置任何模型，所有模型请求只发往你自己配置的提供商接口。
                     <br />
-                    AI Assistant 以当前 Windows 标准用户权限运行，不请求管理员提权；文件、终端、屏幕和键鼠操作全部在本机完成。
+                    AI Assistant 以当前标准用户权限运行，不请求管理员提权；文件、终端、网页与系统操作全部在本机完成。
                   </p>
                 </div>
               </div>
@@ -1095,7 +1095,7 @@ export function SettingsDialog({
               </div>
 
               <p className="text-[12px] leading-relaxed text-[#7f8da0]">
-                API Key 经 Windows DPAPI 加密后只保存在本机 data/providers.json；聊天记录也只保存在本机。
+                API Key 经系统安全加密（Windows DPAPI / macOS AES-256-GCM）后只保存在本机账号目录的 providers.json；聊天记录也只保存在本机。
               </p>
             </div>
           )}

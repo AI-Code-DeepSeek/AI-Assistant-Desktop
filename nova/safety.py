@@ -11,9 +11,13 @@ from pathlib import Path
 # --------------------------------------------------------------------------- #
 def is_admin() -> bool:
     try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        if os.name == "nt":
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        if hasattr(os, "geteuid"):
+            return os.geteuid() == 0
     except Exception:
-        return False
+        pass
+    return False
 
 
 # --------------------------------------------------------------------------- #
@@ -37,6 +41,13 @@ _ADMIN_BLOCKS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\b(enable|disable)-windowsoptionalfeature\b"), "启用/禁用 Windows 功能"),
     (re.compile(r"(?i)\b(net\s+user\s+\S+\s+/add|new-localuser|set-localuser|remove-localuser|enable-localuser|disable-localuser)\b"), "管理系统账户"),
     (re.compile(r"(?i)\bschtasks\b[^\r\n]*?/create\b[^\r\n]*?/ru\s+['\"]?system"), "注册 SYSTEM 计划任务"),
+    # macOS 系统级配置 / 账户安全
+    (re.compile(r"(?i)\blaunchctl\s+(load|unload|bootstrap|bootout|enable|disable|kickstart|submit)\b"), "修改 macOS 系统服务"),
+    (re.compile(r"(?i)\bcsrutil\s+(disable|authenticated-root)\b"), "修改 macOS 系统完整性保护"),
+    (re.compile(r"(?i)\bspctl\s+--master-disable\b"), "关闭 macOS Gatekeeper"),
+    (re.compile(r"(?i)\bnvram\s+(-[cd]|boot-args)\b"), "修改 macOS 启动参数"),
+    (re.compile(r"(?i)\bdscl\b[^\r\n]*?-passwd\b"), "修改 macOS 账户密码"),
+    (re.compile(r"(?i)\bsystemsetup\b[^\r\n]*?-(createuser|deleteuser|adminUser|autologin)\b"), "修改 macOS 系统账户设置"),
 ]
 
 
@@ -61,6 +72,8 @@ DANGER_SHELL: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?i)\b(iex|invoke-expression)\b"), "执行动态脚本"),
     (re.compile(r"(?i)\b(remove-itemproperty|set-itemproperty|new-itemproperty)\b[^\r\n]*(currentversion\\run|\\runonce)"), "修改开机自启动项"),
     (re.compile(r"(?i)\b(cipher\s+/w|cleanmgr|clear-recyclebin)\b"), "擦除磁盘/清空回收站"),
+    (re.compile(r"(?i)\b(killall|pkill)\b|\bkill\s+-9\b"), "强制结束进程"),
+    (re.compile(r"(?i)\b(diskutil\s+(erase|partition|reformat|secureErase)|mkfs|dd\s+if=)\b"), "磁盘格式化/擦除"),
 ]
 
 

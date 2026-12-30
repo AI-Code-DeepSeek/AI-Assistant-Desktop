@@ -70,7 +70,7 @@ export const SWEEP_COLORS = ['#12374f', '#1f5f87', '#4e94bd', '#d3e6ef']
 
 export const PERMISSION_ROWS: { key: 'files' | 'shell' | 'computer' | 'network'; label: string; desc: string }[] = [
   { key: 'files', label: '文件访问', desc: '读写工作区与本机普通文件' },
-  { key: 'shell', label: '终端命令', desc: '运行 PowerShell 与命令行程序' },
+  { key: 'shell', label: '终端命令', desc: '运行终端命令与命令行程序' },
   { key: 'computer', label: '电脑操控', desc: '截屏、鼠标、键盘、窗口、剪贴板' },
   { key: 'network', label: '联网访问', desc: '抓取网页与联网搜索' },
 ]
