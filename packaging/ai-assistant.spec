@@ -38,12 +38,13 @@ a = Analysis(
 pyz = PYZ(a.pure)
 
 if IS_MAC:
+    # macOS 标准 .app 结构：EXE（onedir）+ COLLECT + BUNDLE，
+    # datas（web/ 与 docs/）由 PyInstaller 放进 Contents/Frameworks，codesign 后再打包 DMG。
     exe = EXE(
         pyz,
         a.scripts,
-        a.binaries,
-        a.datas,
         [],
+        exclude_binaries=True,
         name="AI Assistant",
         debug=False,
         bootloader_ignore_signals=False,
@@ -55,10 +56,18 @@ if IS_MAC:
         target_arch=None,
         codesign_identity=None,
         entitlements_file=None,
-        icon=str(icon_file),
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name="AI Assistant",
     )
     app = BUNDLE(
-        exe,
+        coll,
         name="AI Assistant.app",
         icon=str(icon_file),
         bundle_identifier="com.aicode.aiassistant",
