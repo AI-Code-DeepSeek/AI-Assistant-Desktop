@@ -194,8 +194,10 @@ public class MainActivity extends Activity {
         String host = uri.getHost();
         if (host == null || host.trim().isEmpty()) return null;
         Uri.Builder b = uri.buildUpon();
-        if ("http".equalsIgnoreCase(uri.getScheme()) && uri.getPort() == -1) {
-            b.port(DEFAULT_PORT);
+        String authority = uri.getEncodedAuthority();
+        if ("http".equalsIgnoreCase(uri.getScheme()) && uri.getPort() == -1
+                && authority != null && !authority.isEmpty()) {
+            b.encodedAuthority(authority + ":" + DEFAULT_PORT);
         }
         return b.build().toString();
     }
