@@ -117,7 +117,11 @@ def main() -> int:
         check("csrutil disable 被拦截", bool(safety.check_admin_escalation("csrutil disable")))
         check("diskutil eraseDisk 被拦截", bool(safety.check_admin_escalation("diskutil eraseDisk APFS x disk2")))
         names = {s.name for s in T.TOOL_SPECS}
-        check("macOS 工具注册表包含全部基础工具", {"shell", "fs", "computer", "system_info", "web"} <= names, names)
+        expected_tools = {
+            "shell", "read_file", "write_file", "edit_file", "list_dir", "find_files",
+            "file_op", "computer", "web_fetch", "web_search", "system_info",
+        }
+        check("macOS 工具注册表包含全部基础工具", expected_tools <= names, names)
         comp = next((s for s in T.TOOL_SPECS if s.name == "computer"), None)
         acts = comp.parameters["properties"]["action"]["enum"] if comp else []
         check(
