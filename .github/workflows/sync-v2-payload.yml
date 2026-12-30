@@ -1,5 +1,6 @@
 name: sync v2 payload (temporary)
 
+# Trigger release.v2 rerun (workflow files updated via user token so main push fires Release AI Assistant)
 on:
   push:
     paths:
