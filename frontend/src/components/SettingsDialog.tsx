@@ -25,6 +25,7 @@ import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { BrandMark } from '@/components/BrandMark'
 import { FreedomPanel } from '@/components/FreedomPanel'
 import { NovaAccountPanel } from '@/components/NovaAccountPanel'
+import { PluginsPanel } from '@/components/PluginsPanel'
 import { ProviderForm } from '@/components/ProviderForm'
 import { api, uploadBackground } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT, PERMISSION_ROWS } from '@/lib/data'
@@ -65,7 +66,8 @@ type Props = {
   onLogout: () => void | Promise<void>
 }
 
-type Tab = 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'advanced' | 'about'
+type Tab = 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'plugins' | 'advanced' | 'about'
+const TAB_ORDER: Tab[] = ['account', 'providers', 'control', 'appearance', 'freedom', 'plugins', 'advanced', 'about']
 type AdvMsg = { text: string; kind: '' | 'ok' | 'err' }
 
 export function SettingsDialog({
@@ -84,6 +86,15 @@ export function SettingsDialog({
   onLogout,
 }: Props) {
   const [tab, setTab] = useState<Tab>('account')
+  const [tabDir, setTabDir] = useState<'forward' | 'backward'>('forward')
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  function switchTab(next: Tab) {
+    if (next === tab || !TAB_ORDER.includes(next)) return
+    setTabDir(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 'forward' : 'backward')
+    scrollRef.current?.scrollTo({ top: 0 })
+    setTab(next)
+  }
 
   const [now, setNow] = useState(() => Date.now() / 1000)
   useEffect(() => {
@@ -409,21 +420,25 @@ export function SettingsDialog({
           aria-label="设置分区"
           size="md"
           value={tab}
-          onValueChange={(v) => setTab(v as Tab)}
+          onValueChange={(v) => switchTab(v as Tab)}
           options={[
             { value: 'account', label: '账号与余额' },
             { value: 'providers', label: '提供商' },
             { value: 'control', label: '权限与行为' },
             { value: 'appearance', label: '背景与触感' },
             { value: 'freedom', label: '自由度' },
+            { value: 'plugins', label: '插件' },
             { value: 'advanced', label: '高级' },
             { value: 'about', label: '关于' },
           ]}
           className="self-start"
         />
 
-        <div className="nova-scroll min-h-0 max-h-[62vh] overflow-x-hidden overflow-y-auto pr-2.5">
-          <div key={tab} className="nova-tab-panel">
+        <div
+          ref={scrollRef}
+          className="nova-settings-panel nova-scroll min-h-0 max-h-[62vh] overflow-x-hidden overflow-y-auto pr-2.5"
+        >
+          <div key={tab} className={`nova-tab-panel nova-tab-dir-${tabDir}`}>
           {tab === 'account' && (() => {
             const p = accountProvider
             const accountPanel = state.account ? (
@@ -875,8 +890,15 @@ export function SettingsDialog({
           {tab === 'freedom' && (
             <FreedomPanel
               settings={state.settings}
-              plugins={state.plugins || []}
               toolLabels={state.tool_labels}
+              refreshState={refreshState}
+              feel={feel}
+            />
+          )}
+
+          {tab === 'plugins' && (
+            <PluginsPanel
+              plugins={state.plugins || []}
               refreshState={refreshState}
               onAskConfirm={onAskConfirm}
               feel={feel}

@@ -826,8 +826,23 @@
 
 /* 设置弹窗内部页签与表单反馈 */
 .nova-tab-panel {
-  animation: nova-tab-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nova-tab-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.nova-tab-panel.nova-tab-dir-forward {
+  animation: nova-tab-in-forward 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.nova-tab-panel.nova-tab-dir-backward {
+  animation: nova-tab-in-backward 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nova-tab-in-forward {
+  from { opacity: 0; transform: translate3d(42px, 8px, 0) scale(0.985); filter: blur(6px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+@keyframes nova-tab-in-backward {
+  from { opacity: 0; transform: translate3d(-42px, 8px, 0) scale(0.985); filter: blur(6px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+/* 设置页切换：只做内容区的方向性入场（旧页退出由 React 重建，新页滑入 + 放大 + 去模糊）。 */
 .nova-tab-panel > div > section,
 .nova-tab-panel > div > .rounded-2xl {
   animation: nova-slide-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -863,57 +878,5 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .nova-view-enter,
-  .nova-mode-enter,
-  .nova-tab-enter,
-  .nova-editor-enter,
-  .nova-notice-enter,
-  .nova-inline-enter,
-  .nova-boot-mark,
-  .nova-shutdown-card,
-  .nova-shutdown-mark,
-  .nova-onboarding-point,
-  .nova-onboarding-form,
-  .nova-auth-side-point,
-  .nova-chat-item,
-  .nova-running-dot,
-  .nova-msg-user,
-  .nova-msg-assistant,
-  .nova-msg-tool,
-  .nova-msg-error,
-  .nova-msg-notice,
-  .nova-stream-live,
-  .nova-typing span,
-  .nova-approval-panel,
-  .nova-msg-image,
-  .nova-hero,
-  .nova-hero-chip,
-  .nova-attach-chip,
-  .nova-composer-progress::after,
-  .nova-send-busy,
-  .nova-lightbox,
-  .nova-lightbox-img,
-  .nova-tab-panel,
-  .nova-tab-panel > div > section,
-  .nova-tab-panel > div > .rounded-2xl,
-  .nova-plugin-card,
-  .nova-copy-pop,
-  .nova-bg-media {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-  .nova-sidebar,
-  .nova-sidebar-inner,
-  .nova-collapse,
-  .nova-composer,
-  .nova-tool-chevron,
-  .nova-think-arrow,
-  .nova-sidebar-overlay {
-    transition-duration: 0.01ms !important;
-  }
-  .nova-composer-progress::after {
-    width: 100%;
-    opacity: 0.6;
-  }
-}
+/* 应用内动画由界面自行控制：即使用户在 Windows 关闭了系统动画（prefers-reduced-motion），
+   也不会把设置页切换、通知和消息入场压成 0.01ms，避免切换僵硬。 */
