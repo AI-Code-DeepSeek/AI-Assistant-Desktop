@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -18,6 +19,10 @@ import type { GlassFeel } from '@/lib/glass-feel'
 type Props = {
   feel: GlassFeel
 }
+
+/** 资助付款方式仅支持支付宝。监护人提供支付宝收款链接后填入此处即可启用付款按钮。 */
+const ALIPAY_PAYMENT_URL = ''
+const FUNDING_PRESETS = ['5', '10', '20', '50']
 
 type StarStatus = {
   ok: boolean
@@ -133,11 +138,18 @@ export function SupportPanel({ feel }: Props) {
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [starring, setStarring] = useState(false)
   const [fundingOpen, setFundingOpen] = useState(false)
+  const [fundingAmount, setFundingAmount] = useState('10')
   const [authOpen, setAuthOpen] = useState(false)
   const [auth, setAuth] = useState<AuthView | null>(null)
   const authSeq = useRef(0)
   const authRef = useRef<AuthView | null>(null)
   const pollTimer = useRef<number | null>(null)
+  const fundingAmountValue = Number(fundingAmount.trim())
+  const fundingAmountValid =
+    /^\d+(\.\d{1,2})?$/.test(fundingAmount.trim()) &&
+    Number.isFinite(fundingAmountValue) &&
+    fundingAmountValue > 0 &&
+    fundingAmountValue <= 100000
   const flowIdRef = useRef('')
   const aliveRef = useRef(true)
 
@@ -434,9 +446,9 @@ export function SupportPanel({ feel }: Props) {
               </div>
             </div>
             <p className="text-[12.5px] leading-relaxed text-[#a8b8cb]">
-              选择付款方式并输入付款金额，即可资助 AI Assistant 的持续开发。
+              付款方式仅支持支付宝，输入付款金额后即可资助 AI Assistant 的持续开发。
             </p>
-            <p className="text-[11.5px] leading-relaxed text-[#7f90a5]">收款方式尚未配置，需先确定支付宝/微信收款码或第三方平台链接。</p>
+            <p className="text-[11.5px] leading-relaxed text-[#7f90a5]">支付宝收款信息尚未配置，需由监护人提供支付宝收款码或收款链接。</p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <GlassButton size="md" tint={feel.buttonTint} onClick={() => setFundingOpen(true)}>
@@ -449,12 +461,77 @@ export function SupportPanel({ feel }: Props) {
       <GlassDialog open={fundingOpen} onOpenChange={setFundingOpen}>
         <GlassDialogContent tint={feel.dialogTint} blur={feel.dialogBlur} optics={feel.paneOptics}>
           <GlassDialogTitle>资助 AI Assistant</GlassDialogTitle>
-          <GlassDialogDescription>收款方式尚未配置</GlassDialogDescription>
-          <p className="text-[13px] leading-relaxed text-[#a8b8cb]">
-            还没有配置支付宝、微信收款码或第三方资助平台链接。请先由监护人准备收款方式并提供收款码或链接；配置完成后，这里就可以选择付款方式并输入付款金额。
-          </p>
+          <GlassDialogDescription>付款方式仅支持支付宝</GlassDialogDescription>
+          <div className="flex flex-col gap-3.5">
+            <div>
+              <div className="text-[11.5px] text-[#8fa1b7]">付款方式</div>
+              <div className="mt-1.5 flex items-center justify-between gap-3 rounded-2xl border border-[#8cc4ec]/40 bg-white/[0.055] px-3.5 py-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="nova-support-icon">
+                    <YuanLineIcon />
+                  </span>
+                  <div>
+                    <div className="text-[13px] font-medium text-[#eef5fc]">支付宝</div>
+                    <div className="mt-0.5 text-[11px] text-[#8fa1b7]">唯一支持的付款方式</div>
+                  </div>
+                </div>
+                <span className="rounded-full border border-[#8cc4ec]/35 bg-[#315d7d]/25 px-2 py-0.5 text-[10.5px] text-[#cfe7fa]">
+                  已选择
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11.5px] text-[#8fa1b7]">付款金额</div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {FUNDING_PRESETS.map((amount) => (
+                  <GlassButton
+                    key={amount}
+                    size="sm"
+                    tint={feel.buttonTint}
+                    aria-pressed={fundingAmount === amount}
+                    onClick={() => setFundingAmount(amount)}
+                  >
+                    ¥{amount}
+                  </GlassButton>
+                ))}
+              </div>
+              <GlassInput
+                size="md"
+                className="mt-2.5 w-full"
+                tint={feel.inputTint}
+                blur={feel.inputBlur}
+                optics={feel.optics}
+                start={<span className="text-[12.5px] text-[#9fb0c4]">¥</span>}
+                aria-label="支付宝付款金额"
+                inputMode="decimal"
+                placeholder="输入付款金额"
+                value={fundingAmount}
+                onValueChange={(value) => setFundingAmount(String(value ?? ''))}
+              />
+              {fundingAmount.trim() !== '' && !fundingAmountValid && (
+                <p className="mt-1.5 text-[11.5px] text-[#efb4b4]">请输入大于 0 且不超过 100000、最多两位小数的金额。</p>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[12px] leading-relaxed text-[#a8b8cb]">
+              支付宝收款信息尚未配置。请先由监护人提供支付宝收款码或收款链接；配置完成后即可用支付宝付款。
+            </div>
+          </div>
           <GlassDialogFooter>
             <GlassDialogClose>关闭</GlassDialogClose>
+            <GlassButton
+              size="md"
+              tint={feel.buttonTint}
+              disabled={!fundingAmountValid || !ALIPAY_PAYMENT_URL}
+              title={ALIPAY_PAYMENT_URL ? undefined : '支付宝收款信息尚未配置'}
+              onClick={() => {
+                if (!ALIPAY_PAYMENT_URL || !fundingAmountValid) return
+                window.open(ALIPAY_PAYMENT_URL, '_blank', 'noopener,noreferrer')
+              }}
+            >
+              去支付宝付款
+            </GlassButton>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
