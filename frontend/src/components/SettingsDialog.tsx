@@ -7,6 +7,7 @@ import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
+  GlassCard,
   GlassTabs,
 } from '@/components/liquid-glass'
 import {
@@ -425,17 +426,24 @@ export function SettingsDialog({
               {state.account ? (
                 <NovaAccountPanel account={state.account} state={state} refreshState={refreshState} onLogout={onLogout} />
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-4 py-3.5">
+              <GlassCard
+                surface="liquid"
+                live
+                tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
+                blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}
+                optics={feel.optics}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5"
+              >
                 <div>
-                  <div className="text-[13px] font-medium text-[#dfe6ef]">API Key 与余额已单独成页</div>
-                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#8492a5]">
+                  <div className="text-[13px] font-medium text-[#f2f6fb]">API Key 与余额已单独成页</div>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#a7b5c7]">
                     模型提供商的 API Key、接口信息与剩余额度统一放在「API Key」页，打开设置时会默认进入那一页。
                   </p>
                 </div>
                 <GlassButton size="sm" tint={feel.buttonTint} onClick={() => switchTab('apikeys')}>
                   前往 API Key
                 </GlassButton>
-              </div>
+              </GlassCard>
             </div>
           )}
 

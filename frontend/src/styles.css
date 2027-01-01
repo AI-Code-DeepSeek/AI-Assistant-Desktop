@@ -880,3 +880,60 @@
 
 /* 应用内动画由界面自行控制：即使用户在 Windows 关闭了系统动画（prefers-reduced-motion），
    也不会把设置页切换、通知和消息入场压成 0.01ms，避免切换僵硬。 */
+
+/* API Key 页玻璃卡片背后的低饱和液色：给 GlassCard 提供可折射、可色散的背景，不替代任何玻璃组件。 */
+.nova-apikey-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  pointer-events: none;
+}
+.nova-apikey-orb {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+}
+.nova-apikey-orb-a {
+  left: -36px;
+  top: 68px;
+  width: 190px;
+  height: 190px;
+  background: #3f6f96;
+  opacity: 0.62;
+  animation: nova-apikey-drift-a 11s ease-in-out infinite alternate;
+}
+.nova-apikey-orb-b {
+  right: 34px;
+  top: 12px;
+  width: 160px;
+  height: 160px;
+  background: #3c7a6f;
+  opacity: 0.52;
+  animation: nova-apikey-drift-b 13s ease-in-out infinite alternate;
+}
+.nova-apikey-orb-c {
+  left: 36%;
+  bottom: 22px;
+  width: 220px;
+  height: 220px;
+  background: #635b91;
+  opacity: 0.48;
+  animation: nova-apikey-drift-c 15s ease-in-out infinite alternate;
+}
+@keyframes nova-apikey-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  50% { transform: translate3d(34px, 18px, 0) scale(1.06, 0.95); }
+  100% { transform: translate3d(8px, 42px, 0) scale(0.97, 1.05); }
+}
+@keyframes nova-apikey-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  50% { transform: translate3d(-28px, 30px, 0) scale(1.04, 0.96); }
+  100% { transform: translate3d(-6px, 8px, 0) scale(0.97, 1.04); }
+}
+@keyframes nova-apikey-drift-c {
+  0% { transform: translate3d(0, 0, 0) scale(1, 1); }
+  50% { transform: translate3d(-38px, -20px, 0) scale(1.05, 0.95); }
+  100% { transform: translate3d(20px, 14px, 0) scale(0.96, 1.04); }
+}
