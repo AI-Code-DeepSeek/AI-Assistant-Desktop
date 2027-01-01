@@ -1,0 +1,34 @@
+name: Sync v1.11.8.8 payload
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download payload
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 5 -A 'Mozilla/5.0' -o payload.tar.gz 'https://aka.doubaocdn.com/s/3TXZJqT9yw'
+          tar -tzf payload.tar.gz > /dev/null
+      - name: Apply payload
+        run: |
+          set -euo pipefail
+          git rm -r --ignore-unmatch web
+          tar -xzf payload.tar.gz -C .
+          git checkout -- .github
+          rm -f payload.tar.gz
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m 'Sync v1.11.8.8 source and built web assets [skip ci]'
+          git push
