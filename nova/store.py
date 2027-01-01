@@ -160,7 +160,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "workspace_dir": "",                # 空 = data/workspace
     "glass_touch": 60,                  # Liquid Glass 触感 0–100（越大越接近原生 Apple）
     "background": {"kind": "none"},     # 自定义背景：none / image / video（文件存 data/background）
-    "ultra": False,                     # Ultra 模型超频：为复杂任务注入纯文本提示词，不发送图片
+    "ultra": False,                     # Ultra 模式：为复杂任务注入纯文本提示词，不发送图片
     "custom_prompt": "",                # 自由度：用户自定义系统指令，注入系统提示词末尾
     "disabled_tools": [],               # 自由度：被停用的工具名列表（内置工具与插件工具共用）
 }

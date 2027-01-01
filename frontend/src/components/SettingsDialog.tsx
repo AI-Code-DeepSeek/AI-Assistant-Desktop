@@ -915,20 +915,16 @@ export function SettingsDialog({
                 <Switch
                   size="md"
                   color={ACCENT_COLOR}
-                  label="Ultra 模型超频"
-                  description="为复杂任务注入 Ultra 提示词，鼓励模型充分思考与使用工具。"
+                  label="Ultra 模式"
+                  description="让模型完成任务的速度更快，质量更高，但 token 开销相应也更高。适合复杂任务时开启。"
                   checked={ultra}
                   onChange={setUltra}
                   refraction={feel.switchRefraction}
                   lensScale={feel.switchLensScale}
                   knobBounce={feel.switchKnobBounce}
                 />
-                <div className="mt-3 border-t border-white/8 pt-2.5 text-[12px] leading-relaxed text-[#c7b18f]">
-                  <div>1. 简单任务千万不要打开，否则会增加不必要的 token 消耗。</div>
-                  <div>2. 更适合复杂任务时打开，这样基本能一次过。</div>
-                </div>
-                <p className="mt-1.5 text-[11.5px] leading-normal text-[#7f8da0]">
-                  开启后仅把 Ultra 提示词作为纯文本注入系统上下文，不会把任何图片发给模型；点击下方「保存高级设置」后生效。
+                <p className="mt-3 border-t border-white/8 pt-2.5 text-[11.5px] leading-normal text-[#7f8da0]">
+                  开启后仅把 Ultra 模式提示词作为纯文本注入系统上下文，不会把任何图片发给模型；点击下方「保存高级设置」后生效。
                 </p>
               </div>
 

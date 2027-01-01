@@ -179,8 +179,8 @@ def build_system_prompt(ctx: ToolContext, settings: dict) -> str:
             + custom
         )
     if settings.get("ultra"):
-        # Ultra 模型超频：只把提示词作为纯文本注入系统上下文，绝不把图片发给模型。
-        tail_blocks.append("## Ultra 模式（模型超频）\n" + ULTRA_PROMPT_TEXT)
+        # Ultra 模式：只把提示词作为纯文本注入系统上下文，绝不把图片发给模型。
+        tail_blocks.append("## Ultra 模式\n" + ULTRA_PROMPT_TEXT)
 
     # 动态环境块放最末尾：时间每次变化只影响尾部缓存，静态规则与工具定义仍可命中前缀缓存。
     now = datetime.datetime.now().astimezone()

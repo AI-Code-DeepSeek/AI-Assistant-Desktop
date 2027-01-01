@@ -383,7 +383,7 @@ def main() -> int:
         d_u_sc = wait_done(cid_u_sc)
         u_sc_reqs = [q for q in mock_state.requests[req_before:] if q["path"].endswith("/chat/completions")]
         u_sc_sys = u_sc_reqs[0]["body"]["messages"][0]["content"] if u_sc_reqs else ""
-        check("Ultra 模式下自检保护仍生效", d_u_sc["chat"]["last_stats"]["reason"] == "self_check_guard" and len(u_sc_reqs) == 2 and "Ultra 模式（模型超频）" in u_sc_sys, (d_u_sc["chat"]["last_stats"], len(u_sc_reqs)))
+        check("Ultra 模式下自检保护仍生效", d_u_sc["chat"]["last_stats"]["reason"] == "self_check_guard" and len(u_sc_reqs) == 2 and "## Ultra 模式" in u_sc_sys, (d_u_sc["chat"]["last_stats"], len(u_sc_reqs)))
         st, r = api("POST", "/api/settings", {"ultra": False})
         check("Ultra 可以关闭", st == 200 and r["settings"].get("ultra") is False, r.get("settings"))
         req_before = len(mock_state.requests)
