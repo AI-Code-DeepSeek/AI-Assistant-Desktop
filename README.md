@@ -1,4 +1,4 @@
-# AI Assistant — 本地自控 AI Agent（Windows / macOS / Linux / Android / iOS，v1.10.7.5）
+# AI Assistant — 本地自控 AI Agent（Windows / macOS / Linux / Android / iOS，v1.11.7.6）
 
 **AI Assistant 是一个运行在本机的个人 AI Agent 桌面应用（支持 Windows、macOS、Linux）**：它本身**不接入任何模型、不携带任何 API Key**，由你自己添加模型提供商（Base URL + API Key），然后它就能用你的模型操作这台电脑——执行终端命令、读写文件、截屏、模拟键盘（Windows 还支持鼠标与窗口管理）、启动应用、读写剪贴板、联网搜索与抓取网页。Android 与 iOS 客户端通过局域网连接运行中的桌面端服务，把同一套液态玻璃界面与全部能力带到手机和平板。
 
@@ -14,12 +14,12 @@
 
 | 系统 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `AI-Assistant-1.10.7.5-Windows-x64.exe` | 单文件 EXE，双击运行，无需安装 Python |
-| macOS 11+（Intel，M 系列经 Rosetta 2） | `AI-Assistant-1.10.7.5-macOS-x64.dmg` | 拖入「应用程序」；未单独提供 arm64 DMG，M 系列请安装 Rosetta 2 |
-| Linux x64（免安装） | `AI-Assistant-1.10.7.5-Linux-x64.tar.gz` | 解压后运行 `./run.sh`；需要 Chromium 系浏览器获得独立窗口，否则回退默认浏览器 |
-| Linux x64（Debian / Ubuntu） | `AI-Assistant-1.10.7.5-Linux-amd64.deb` | `sudo dpkg -i AI-Assistant-1.10.7.5-Linux-amd64.deb`，终端执行 `ai-assistant` 或在应用菜单打开 |
-| Android 8.0+ | `AI-Assistant-1.10.7.5-Android.apk` | WebView 客户端，连接电脑端 `--lan` 地址（debug 签名，未上架应用商店） |
-| iOS / iPadOS 15+ | `AI-Assistant-1.10.7.5-iOS-unsigned.ipa` | 未签名 IPA，需用免费 Apple ID 经 AltStore / Sideloadly / Xcode 自签；或用 Safari 打开电脑端地址「添加到主屏幕」（PWA） |
+| Windows 10/11 x64 | `AI-Assistant-1.11.7.6-Windows-x64.exe` | 单文件 EXE，双击运行，无需安装 Python |
+| macOS 11+（Intel，M 系列经 Rosetta 2） | `AI-Assistant-1.11.7.6-macOS-x64.dmg` | 拖入「应用程序」；未单独提供 arm64 DMG，M 系列请安装 Rosetta 2 |
+| Linux x64（免安装） | `AI-Assistant-1.11.7.6-Linux-x64.tar.gz` | 解压后运行 `./run.sh`；需要 Chromium 系浏览器获得独立窗口，否则回退默认浏览器 |
+| Linux x64（Debian / Ubuntu） | `AI-Assistant-1.11.7.6-Linux-amd64.deb` | `sudo dpkg -i AI-Assistant-1.11.7.6-Linux-amd64.deb`，终端执行 `ai-assistant` 或在应用菜单打开 |
+| Android 8.0+ | `AI-Assistant-1.11.7.6-Android.apk` | WebView 客户端，连接电脑端 `--lan` 地址（debug 签名，未上架应用商店） |
+| iOS / iPadOS 15+ | `AI-Assistant-1.11.7.6-iOS-unsigned.ipa` | 未签名 IPA，需用免费 Apple ID 经 AltStore / Sideloadly / Xcode 自签；或用 Safari 打开电脑端地址「添加到主屏幕」（PWA） |
 | 校验 | `SHA256SUMS.txt` | 全部发行包 SHA-256 |
 
 **未签名提示（零预算，不购买代码签名证书）**：Windows SmartScreen 提示时点「更多信息 → 仍要运行」；macOS 首次打开请在「应用程序」中右键 AI Assistant →「打开」，或执行 `xattr -dr com.apple.quarantine "/Applications/AI Assistant.app"`；Android 首次安装需在系统设置允许「安装未知来源应用」。发行包由本仓库 `.github/workflows/release.yml` 在 GitHub Actions 公共构建，可用 `SHA256SUMS.txt` 核对。
@@ -29,7 +29,7 @@
 - **Linux**：tar.gz 解压后执行 `./run.sh`（或 `.deb` 安装后执行 `ai-assistant`）。优先用 Chromium / Chrome / Edge / Brave 的 `--app` 打开独立窗口，否则 `xdg-open` 默认浏览器。命令模板使用 bash；电脑工具支持截图、键盘输入、按键、等待、启动应用、读写剪贴板（Wayland 需 `wtype`/`wl-clipboard`/`grim`，X11 需 `xdotool`/`xclip`/`scrot`），鼠标与窗口级动作暂不支持。`systemctl`、`mount`、`apt install` 等系统级命令与 sudo 一样被硬拦截。
 - **Android / iOS**：桌面端执行 `ai-assistant --lan`（Windows 直接运行 EXE 时可加 `--lan`；源码运行 `python app.py --lan`），终端/日志会打印 `http://<电脑局域网IP>:8765/`。手机与电脑连同一 Wi‑Fi，在 App 里填入该地址即可。手机端不存储模型密钥，全部计算与文件仍在电脑上；登录界面仍要求输入当前电脑系统账号对应的 AI Assistant 密码（首次在手机上登录同样受账号密码保护）。iOS 还可在 Safari 打开同一地址后「分享 → 添加到主屏幕」，以 PWA 形式全屏使用。
 - **安装包位置与数据目录**：见第 6 节（Windows `%LOCALAPPDATA%\AI Assistant`，macOS `~/Library/Application Support/AI Assistant`，Linux `~/.local/share/AI Assistant`）。
-- **v1.10.7.5 动画**：侧栏收起/展开、发送消息、流式回复打字点、思考与工具卡片展开收起、弹窗淡入淡出与缩放、设置页签切换、账号改密区展开、插件编辑器、图片灯箱、复制成功提示、首页卡片入场、运行进度条等每个操作都有对应过渡动画；应用内动画不受 Windows 关闭系统动画的影响，设置页切换等过渡始终播放，不会退化为瞬间跳页。实现全部为纯 CSS，不引入动画库。
+- **v1.11.7.6 动画**：侧栏收起/展开、发送消息、流式回复打字点、思考与工具卡片展开收起、弹窗淡入淡出与缩放、设置页签切换、账号改密区展开、插件编辑器、图片灯箱、复制成功提示、首页卡片入场、运行进度条等每个操作都有对应过渡动画；应用内动画不受 Windows 关闭系统动画的影响，设置页切换等过渡始终播放，不会退化为瞬间跳页。实现全部为纯 CSS，不引入动画库。
 - **macOS / Linux 功能边界**：电脑工具支持 `screenshot / type / key / wait / launch / clipboard_get / clipboard_set`（macOS 截屏与键盘输入需授予「屏幕录制」「辅助功能」权限）；鼠标与窗口级动作暂不支持；macOS 无法非交互确认系统账号是否设密，一律每次启动都要输入 AI Assistant 密码；Linux 通过 `passwd -S` 判断无密码时同样强制每次输入密码，无法判断时保守按无密码处理。详见 `使用教程.md`。
 
 ### 1.2 源码运行（开发者）
@@ -58,7 +58,7 @@
 | 中间顶栏 | 任务标题、当前模型副标题（运行中显示当前步骤）、**模型下拉**（按提供商分组，切换即对当前会话生效并同步为全局默认）、**侧栏收起/展开按钮**（所有宽度可用） |
 | 中间消息区 | 用户气泡、AI Assistant 回复（支持 Markdown 代码块一键复制、`思考过程` 折叠）、**工具卡片**（中文标签+摘要+状态，点击展开参数/输出/耗时；截图直接内嵌缩略图，点击放大灯箱）、**审批卡片**（拒绝 / 允许）、错误提示卡 |
 | 底部输入区 | 「+」添加附件（图片 ≤12MB 发给视觉模型，文本文件 ≤300KB）；Enter 发送、Shift+Enter 换行；运行中发送按钮变为红色**停止**按钮 |
-| 模型与设置 | **API Key**（打开设置默认进入）：用官方 `GlassCard` 液态玻璃卡片单独列出所有模型提供商的 API Key 掩码、接口类型、Base URL、可用模型数与当前使用标记（透明折射、边缘色散与低饱和液色背景，触感滑块 100 时最明显）；每个 Key 可「编辑 API Key」「测试连接」「查看余额」，下方显示所选 Key 的剩余额度（实时查询 DeepSeek `/user/balance`：总余额、充值余额、赠金余额、是否可用、更新时间，可手动刷新；不消耗模型 token），空列表可一键添加；**账号与安全**：**AI Assistant 账号与安全**（与当前电脑系统账号绑定、账号 ID、登录保持、上次登录；可直接修改用户名/邮箱/手机号，改用户名无需任何密码或验证码；修改密码可选旧密码 / 邮箱验证码 / 短信验证码三种方式；「锁定并退出」），并提供前往 API Key 页的入口；**提供商**：列表（当前/编辑/测试/删除）与添加表单；**权限与行为**：授权开关（文件访问 / 终端命令 / 电脑控制 / 联网访问）、确认模式（完全自主 / 敏感操作需确认）、视觉输入，本轮统计（模型调用 / 工具调用 / 用时，运行中每秒实时跳动）；**背景与触感**：自定义图片/视频背景（≤4GB，视频静音循环播放，流式上传并仅存本机）与 Liquid Glass 触感 0–100（默认 60，松手即保存）；**自由度**：自定义系统指令、内置与插件工具逐项开关；**插件**：本地插件列表（新建 / 编辑 / 启停 / 删除；每个插件可携带提示词并注册一个终端工具（Windows PowerShell / macOS zsh / Linux bash），保存后即时生效、无需重启）；**高级设置**：Ultra 模式、单轮最大步数、上下文窗口 tokens（默认 128000，用量约 78% 自动压缩旧工具输出）、截图最大边长、默认工作目录、跟随系统代理、跳过 TLS 校验（不推荐）；不发送采样温度等非默认参数，也不接入 Claude / Anthropic 接口；**关于**：版本、数据目录、工作目录、运行账号、端口、打开数据目录、彻底退出 |
+| 模型与设置 | **API Key**（打开设置默认进入）：用官方 `GlassCard` 液态玻璃卡片单独列出所有模型提供商的 API Key 掩码、接口类型、Base URL、可用模型数与当前使用标记（透明折射、边缘色散与低饱和液色背景，触感滑块 100 时最明显）；每个 Key 可「编辑 API Key」「测试连接」「查看余额」，下方显示所选 Key 的剩余额度（实时查询 DeepSeek `/user/balance`：总余额、充值余额、赠金余额、是否可用、更新时间，可手动刷新；不消耗模型 token），空列表可一键添加；**账号与安全**：**AI Assistant 账号与安全**（与当前电脑系统账号绑定、账号 ID、登录保持、上次登录；可直接修改用户名/邮箱/手机号，改用户名无需任何密码或验证码；修改密码可选旧密码 / 邮箱验证码 / 短信验证码三种方式；「锁定并退出」），并提供前往 API Key 页的入口；**提供商**：列表（当前/编辑/测试/删除）与添加表单；**权限与行为**：授权开关（文件访问 / 终端命令 / 电脑控制 / 联网访问）、确认模式（完全自主 / 敏感操作需确认）、视觉输入，本轮统计（模型调用 / 工具调用 / 用时，运行中每秒实时跳动）；**背景与触感**：自定义图片/视频背景（≤4GB，视频静音循环播放，流式上传并仅存本机）与 Liquid Glass 触感 0–100（默认 60，松手即保存）；**自由度**：自定义系统指令、内置与插件工具逐项开关；**插件**：本地插件列表（新建 / 编辑 / 启停 / 删除；每个插件可携带提示词并注册一个终端工具（Windows PowerShell / macOS zsh / Linux bash），保存后即时生效、无需重启）；**高级设置**：Ultra 模式、单轮最大步数、上下文窗口 tokens（默认 128000，用量约 78% 自动压缩旧工具输出）、截图最大边长、默认工作目录、跟随系统代理、跳过 TLS 校验（不推荐）；不发送采样温度等非默认参数，也不接入 Claude / Anthropic 接口；**关于**：版本、数据目录、工作目录、运行账号、端口、打开数据目录、彻底退出；**支持**（排在最后，页签是线条组成的爱心图标）：页面只有 Star 与资助两个选项——首次点击 Star 会用 GitHub OAuth 设备流强制授权一次（授权弹窗可随时退出），授权完成后自动为公开仓库 `AI-Code-DeepSeek/AI-Assistant-Desktop` 点亮 Star，之后点击一键直连完成；访问令牌与刷新令牌加密保存在本机，不暴露给前端；资助收款方式尚未配置，待确定支付宝/微信个人收款码或第三方平台后再接入选择付款方式与输入金额 |
 
 界面风格：**默认深色模式，全部控件使用 `bilalgursen/liquid-glass` 的 WebGL2 液态玻璃组件**（`AI-Assistant-Desktop\frontend\src\components\liquid-glass\` 为上游 `skills/liquid-glass` 规定的组件原件，逐字节复制、未做任何修改；全站统一 `liquid` 表面）。玻璃的真实折射、色散、模糊与按压形变由玻璃引擎在 Canvas/WebGL2 中实时渲染，组件本身提供 hover 拉伸、按压形变、下拉液态展开、`GlassActionButton` 的 sweep 过渡与按钮内液滴动画；**背景常驻慢速动效**（深色纯平底色 `#07090c` + 细网格 + 低饱和平涂色块、线框与小圆盘做 `translate3d` / 非等比 `scale` 漂移，13–30 秒交替），玻璃控件随背景持续折射出变化的色散与模糊；`App.tsx` 空闲时每 200ms 通过 `--nova-frame` 触发一次玻璃背景快照（约 5Hz 的背景折射更新）；弹窗打开、指针按下/拖动、滚轮/滚动、按键期间以及松开后的弹簧回稳阶段暂停整页玻璃重绘，避免与交互抢帧。布局面板与消息气泡保持普通半透明深色元素（遵循 skill「玻璃只给控件」），不使用 emoji、渐变大字或渐变深色底。窄屏（<980 侧栏）自动改为覆盖抽屉并提供关闭按钮。运行需要支持 WebGL2 的现代浏览器（如 Edge / Chrome）。
 
@@ -237,13 +237,14 @@ AI-Assistant-Desktop\
 ├─ packaging\
 │  ├─ ai-assistant.spec PyInstaller 打包配置（Windows 单文件 EXE；Linux 单文件可执行；macOS .app bundle，LSUIElement、版本/权限描述）
 │  ├─ build_linux.sh    Linux 构建脚本：PyInstaller → 启动烟测 → tar.gz + .deb
-│  └─ version_info.txt  Windows EXE 版本资源（产品名 AI Assistant、版本 1.10.7.5）
+│  └─ version_info.txt  Windows EXE 版本资源（产品名 AI Assistant、版本 1.11.7.6）
 ├─ mobile\
 │  ├─ android\          Android WebView 客户端（纯 Android SDK 命令行构建，无 Gradle 依赖，build_apk.sh 输出 APK）
 │  └─ ios\              iOS WKWebView 客户端（XcodeGen 工程描述 + Swift 源码，build_ipa.sh 输出未签名 IPA）
 ├─ .github\
 │  ├─ workflows\release.yml       公共 CI：测试 → 构建 Windows EXE、macOS DMG、Linux tar.gz/.deb、Android APK、iOS IPA → 烟测 → 生成 SHA256SUMS.txt → 发布 GitHub Release
-│  ├─ release-notes-v1.10.7.5.md     v1.10.7.5 发布说明（当前）
+│  ├─ release-notes-v1.11.7.6.md     v1.11.7.6 发布说明（当前）
+│  ├─ release-notes-v1.10.7.5.md     v1.10.7.5 发布说明（历史）
 │  ├─ release-notes-v1.10.7.4.md     v1.10.7.4 发布说明（历史）
 │  ├─ release-notes-v1.10.7.3.md     v1.10.7.3 发布说明（历史）
 │  ├─ release-notes-v1.10.7.2.md     v1.10.7.2 发布说明（历史）
@@ -252,6 +253,7 @@ AI-Assistant-Desktop\
 │  ├─ win_account.py   读取当前系统账号：Windows SID/无密码检测；macOS uid+GeneratedUID、保守无密码策略；Linux uid+machine-id 与 passwd -S 检测；测试环境变量覆盖
 │  ├─ paths.py          路径与多账号目录：冻结版 %LOCALAPPDATA%/Application Support/$XDG_DATA_HOME，源码版 data/；旧版数据迁移；ACL/chmod
 │  ├─ auth.py           本地认证服务：scrypt 密码哈希、HMAC 会话令牌/HttpOnly Cookie、登录限流、验证码、SMTP 邮件与短信 webhook
+│  ├─ github_star.py   GitHub Star 支持：OAuth 设备流授权、DPAPI/AES 加密保存令牌与自动刷新、Star API
 │  ├─ store.py          JSON 持久化（文件锁+原子写+内存缓存）、Windows DPAPI / macOS+Linux AES-256-GCM 加密、提供商/会话/设置 CRUD
 │  ├─ plugins.py        本地插件注册表：plugins/*.json 校验、读写、启停、跨平台占位符安全引用、工具名冲突检查
 │  ├─ events.py         EventBus：每会话事件序列（maxlen 4000）+ 断点续传（SSE since=seq）
@@ -317,16 +319,16 @@ python -m pip install -r requirements.txt "pyinstaller==6.22.3"
 python -m PyInstaller --noconfirm --clean packaging/ai-assistant.spec
 
 # Linux 发行包（tar.gz + .deb，含启动烟测；需在 Linux 上执行）
-bash packaging/build_linux.sh 1.10.7.5 "$PWD/dist-linux"
+bash packaging/build_linux.sh 1.11.7.6 "$PWD/dist-linux"
 
 # 重新生成移动端与 PWA 图标（仓库已包含成品图标；从 assets/icon.png 派生）
 python packaging/prepare_icons.py
 
 # Android APK（需 Android SDK + JDK 17；不依赖 Gradle）
-bash mobile/android/build_apk.sh 1.10.7.5 20000 "$PWD/android-out"
+bash mobile/android/build_apk.sh 1.11.7.6 20000 "$PWD/android-out"
 
 # iOS 未签名 IPA（需 macOS + Xcode + xcodegen：brew install xcodegen）
-bash mobile/ios/build_ipa.sh 1.10.7.5 20000 "$PWD/ios-out"
+bash mobile/ios/build_ipa.sh 1.11.7.6 20000 "$PWD/ios-out"
 
 # Windows EXE 本地烟测（临时数据目录 + 8797 端口，不碰正式数据）
 # 启动：dist\AI Assistant.exe --no-window --port 8797

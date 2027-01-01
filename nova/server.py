@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__, auth, llm, plugins, safety
+from . import __version__, auth, github_star, llm, plugins, safety
 from .errors import ProviderError
 from .paths import BACKGROUND_DIR, DATA_DIR, SCREENSHOTS_DIR, UPLOADS_DIR, WEB_DIR
 from .tools import TOOL_SPECS, summarize_tool_call
@@ -632,6 +632,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/account/balance":
             self._handle_account_balance(query)
             return
+        if path == "/api/github/star/status":
+            self._send_json(github_star.status(store.get_settings()))
+            return
         if path == "/api/plugins":
             self._send_json({"ok": True, "plugins": plugins.list_plugins()})
             return
@@ -833,6 +836,27 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json()
             settings = store.update_settings(body)
             self._send_json({"ok": True, "settings": settings})
+            return
+
+        if path == "/api/github/auth/start":
+            self._read_json()
+            self._send_json(github_star.start_device_flow(store.get_settings()))
+            return
+
+        if path == "/api/github/auth/poll":
+            body = self._read_json()
+            self._send_json(github_star.poll_device_flow(str(body.get("flow_id") or ""), store.get_settings()))
+            return
+
+        if path == "/api/github/auth/cancel":
+            body = self._read_json()
+            github_star.cancel_device_flow(str(body.get("flow_id") or ""))
+            self._send_json({"ok": True})
+            return
+
+        if path == "/api/github/star":
+            self._read_json()
+            self._send_json(github_star.star_repo(store.get_settings()))
             return
 
         if path == "/api/plugins":

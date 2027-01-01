@@ -29,6 +29,7 @@ import { FreedomPanel } from '@/components/FreedomPanel'
 import { NovaAccountPanel } from '@/components/NovaAccountPanel'
 import { PluginsPanel } from '@/components/PluginsPanel'
 import { ProviderForm } from '@/components/ProviderForm'
+import { SupportHeartIcon, SupportPanel } from '@/components/SupportPanel'
 import { api, uploadBackground } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT, PERMISSION_ROWS } from '@/lib/data'
 import { buildGlassFeel } from '@/lib/glass-feel'
@@ -67,8 +68,8 @@ type Props = {
   onLogout: () => void | Promise<void>
 }
 
-type Tab = 'apikeys' | 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'plugins' | 'advanced' | 'about'
-const TAB_ORDER: Tab[] = ['apikeys', 'account', 'providers', 'control', 'appearance', 'freedom', 'plugins', 'advanced', 'about']
+type Tab = 'apikeys' | 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'plugins' | 'advanced' | 'about' | 'support'
+const TAB_ORDER: Tab[] = ['apikeys', 'account', 'providers', 'control', 'appearance', 'freedom', 'plugins', 'advanced', 'about', 'support']
 type AdvMsg = { text: string; kind: '' | 'ok' | 'err' }
 
 export function SettingsDialog({
@@ -371,7 +372,7 @@ export function SettingsDialog({
   return (
     <GlassDialog open={open} onOpenChange={onOpenChange}>
       <GlassDialogContent
-        className="w-[min(46rem,calc(100%-2rem))]"
+        className="w-[min(54rem,calc(100%-2rem))]"
         tint={feel.dialogTint}
         blur={feel.dialogBlur}
         optics={feel.paneOptics}
@@ -393,6 +394,12 @@ export function SettingsDialog({
             { value: 'plugins', label: '插件' },
             { value: 'advanced', label: '高级' },
             { value: 'about', label: '关于' },
+            {
+              value: 'support',
+              label: '支持',
+              icon: <SupportHeartIcon />,
+              'aria-label': '支持（Star 与资助）',
+            },
           ]}
           className="self-start"
         />
@@ -881,8 +888,7 @@ export function SettingsDialog({
           )}
 
           {tab === 'about' && (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-start gap-3.5">
+            <div className="flex flex-col gap-4">              <div className="flex items-start gap-3.5">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#eef3f9]">
                   <BrandMark size={23} />
                 </span>
@@ -942,6 +948,8 @@ export function SettingsDialog({
               </p>
             </div>
           )}
+
+          {tab === 'support' && <SupportPanel feel={feel} />}
           </div>
         </div>
 
