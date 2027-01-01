@@ -27,7 +27,7 @@ jobs:
           done
           test "$ok" = "1"
           ls -lh payload.tar.gz
-          tar -tzf payload.tar.gz | head -20
+          tar -tzf payload.tar.gz > /dev/null
       - name: Apply payload
         run: |
           set -euo pipefail
