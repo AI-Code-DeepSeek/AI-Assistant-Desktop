@@ -465,7 +465,14 @@ export function SupportPanel({ feel }: Props) {
           <div className="flex flex-col gap-3.5">
             <div>
               <div className="text-[11.5px] text-[#8fa1b7]">付款方式</div>
-              <div className="mt-1.5 flex items-center justify-between gap-3 rounded-2xl border border-[#8cc4ec]/40 bg-white/[0.055] px-3.5 py-3">
+              <GlassCard
+                surface="liquid"
+                live
+                tint={cardTint}
+                blur={cardBlur}
+                optics={feel.optics}
+                className="relative mt-1.5 flex items-center justify-between gap-3 rounded-2xl px-3.5 py-3"
+              >
                 <div className="flex items-center gap-2.5">
                   <span className="nova-support-icon">
                     <YuanLineIcon />
@@ -478,7 +485,7 @@ export function SupportPanel({ feel }: Props) {
                 <span className="rounded-full border border-[#8cc4ec]/35 bg-[#315d7d]/25 px-2 py-0.5 text-[10.5px] text-[#cfe7fa]">
                   已选择
                 </span>
-              </div>
+              </GlassCard>
             </div>
 
             <div>
@@ -514,15 +521,21 @@ export function SupportPanel({ feel }: Props) {
               )}
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[12px] leading-relaxed text-[#a8b8cb]">
+            <GlassCard
+              surface="liquid"
+              live
+              tint={cardTint}
+              blur={cardBlur}
+              optics={feel.optics}
+              className="relative rounded-2xl px-3.5 py-3 text-[12px] leading-relaxed text-[#a8b8cb]"
+            >
               支付宝收款信息尚未配置。请先由监护人提供支付宝收款码或收款链接；配置完成后即可用支付宝付款。
-            </div>
+            </GlassCard>
           </div>
           <GlassDialogFooter>
             <GlassDialogClose>关闭</GlassDialogClose>
-            <GlassButton
-              size="md"
-              tint={feel.buttonTint}
+            <GlassDialogClose
+              variant="solid"
               disabled={!fundingAmountValid || !ALIPAY_PAYMENT_URL}
               title={ALIPAY_PAYMENT_URL ? undefined : '支付宝收款信息尚未配置'}
               onClick={() => {
@@ -531,7 +544,7 @@ export function SupportPanel({ feel }: Props) {
               }}
             >
               去支付宝付款
-            </GlassButton>
+            </GlassDialogClose>
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>
@@ -549,19 +562,33 @@ export function SupportPanel({ feel }: Props) {
           </GlassDialogDescription>
 
           {auth?.status === 'starting' && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-4 text-center text-[13px] text-[#b8c7d9]">
+            <GlassCard
+              surface="liquid"
+              live
+              tint={cardTint}
+              blur={cardBlur}
+              optics={feel.optics}
+              className="relative rounded-2xl px-3.5 py-4 text-center text-[13px] text-[#b8c7d9]"
+            >
               正在向 GitHub 申请授权码…
-            </div>
+            </GlassCard>
           )}
 
           {auth?.status === 'pending' && (
             <div className="flex flex-col gap-3">
-              <div className="rounded-2xl border border-white/12 bg-white/[0.055] px-3.5 py-3.5 text-center">
+              <GlassCard
+                surface="liquid"
+                live
+                tint={cardTint}
+                blur={cardBlur}
+                optics={feel.optics}
+                className="relative rounded-2xl px-3.5 py-3.5 text-center"
+              >
                 <div className="text-[11.5px] text-[#8fa1b7]">GitHub 设备授权码</div>
                 <div className="mt-1.5 font-mono text-[27px] font-semibold tracking-[0.16em] text-[#eef5fc] select-all">
                   {auth.user_code}
                 </div>
-              </div>
+              </GlassCard>
               <p className="text-[12.5px] leading-relaxed text-[#a8b8cb]">
                 点击「打开 GitHub 授权页」，登录后输入上面的授权码并批准；授权完成后这里会自动继续。退出授权窗口即取消本次 Star。
               </p>
@@ -585,16 +612,30 @@ export function SupportPanel({ feel }: Props) {
           )}
 
           {auth?.status === 'authorized' && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-4 text-center text-[13px] text-[#b8c7d9]">
+            <GlassCard
+              surface="liquid"
+              live
+              tint={cardTint}
+              blur={cardBlur}
+              optics={feel.optics}
+              className="relative rounded-2xl px-3.5 py-4 text-center text-[13px] text-[#b8c7d9]"
+            >
               授权成功，正在为 GitHub 仓库点亮 Star…
-            </div>
+            </GlassCard>
           )}
 
           {authFailed && (
             <div className="flex flex-col gap-3">
-              <div className="rounded-2xl border border-[#8b4a4a]/55 bg-[#4a2424]/30 px-3.5 py-3.5 text-[12.5px] leading-relaxed text-[#efc5c5]">
+              <GlassCard
+                surface="liquid"
+                live
+                tint={cardTint}
+                blur={cardBlur}
+                optics={feel.optics}
+                className="relative rounded-2xl px-3.5 py-3.5 text-[12.5px] leading-relaxed text-[#efc5c5]"
+              >
                 {auth?.error || 'GitHub 授权未完成，请重试。'}
-              </div>
+              </GlassCard>
               <div>
                 <GlassButton size="md" material="tinted" className={ACCENT_TINT} onClick={() => void beginAuth()}>
                   重新获取授权码
