@@ -23,6 +23,7 @@ import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { RangeSlider } from '@/components/liquid-glass/controls/RangeSlider'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { BrandMark } from '@/components/BrandMark'
+import { ApiKeyPanel } from '@/components/ApiKeyPanel'
 import { FreedomPanel } from '@/components/FreedomPanel'
 import { NovaAccountPanel } from '@/components/NovaAccountPanel'
 import { PluginsPanel } from '@/components/PluginsPanel'
@@ -31,7 +32,6 @@ import { api, uploadBackground } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT, PERMISSION_ROWS } from '@/lib/data'
 import { buildGlassFeel } from '@/lib/glass-feel'
 import type {
-  AccountBalance,
   ChatRecord,
   ConfirmState,
   Permissions,
@@ -66,8 +66,8 @@ type Props = {
   onLogout: () => void | Promise<void>
 }
 
-type Tab = 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'plugins' | 'advanced' | 'about'
-const TAB_ORDER: Tab[] = ['account', 'providers', 'control', 'appearance', 'freedom', 'plugins', 'advanced', 'about']
+type Tab = 'apikeys' | 'account' | 'providers' | 'control' | 'appearance' | 'freedom' | 'plugins' | 'advanced' | 'about'
+const TAB_ORDER: Tab[] = ['apikeys', 'account', 'providers', 'control', 'appearance', 'freedom', 'plugins', 'advanced', 'about']
 type AdvMsg = { text: string; kind: '' | 'ok' | 'err' }
 
 export function SettingsDialog({
@@ -85,7 +85,7 @@ export function SettingsDialog({
   onGlassTouchChange,
   onLogout,
 }: Props) {
-  const [tab, setTab] = useState<Tab>('account')
+  const [tab, setTab] = useState<Tab>('apikeys')
   const [tabDir, setTabDir] = useState<'forward' | 'backward'>('forward')
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -142,36 +142,6 @@ export function SettingsDialog({
   const [advMsg, setAdvMsg] = useState<AdvMsg>({ text: '', kind: '' })
   const [savingAdv, setSavingAdv] = useState(false)
 
-  const accountProvider = (() => {
-    const providers = state.providers || []
-    const activeId = state.active?.active_provider_id
-    return providers.find((p) => p.id === activeId) || providers.find((p) => p.models?.length) || providers[0] || null
-  })()
-  const accountPid = accountProvider?.id || ''
-  const [balance, setBalance] = useState<{ loading: boolean; data: AccountBalance | null; error: string }>({
-    loading: false,
-    data: null,
-    error: '',
-  })
-  const balanceReqRef = useRef(0)
-
-  async function loadBalance(pid: string) {
-    const seq = ++balanceReqRef.current
-    setBalance({ loading: true, data: null, error: '' })
-    try {
-      const r = await api<AccountBalance>(`/api/account/balance?provider_id=${encodeURIComponent(pid)}`)
-      if (seq !== balanceReqRef.current) return
-      if (r.ok) {
-        setBalance({ loading: false, data: r, error: '' })
-      } else {
-        setBalance({ loading: false, data: null, error: r.error || '查询余额失败' })
-      }
-    } catch (e: any) {
-      if (seq !== balanceReqRef.current) return
-      setBalance({ loading: false, data: null, error: e?.message || '查询余额失败' })
-    }
-  }
-
   function fillAdvanced(s: Settings) {
     setMaxSteps(String(s.max_steps ?? 40))
     setContextWindow(String(s.context_window ?? 128000))
@@ -185,9 +155,7 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (open) {
-      balanceReqRef.current += 1
-      setBalance({ loading: false, data: null, error: '' })
-      setTab('account')
+      setTab('apikeys')
       setEditing(null)
       setTestingId(null)
       fillAdvanced(state.settings)
@@ -206,13 +174,6 @@ export function SettingsDialog({
     // 只在弹窗打开时同步一次，避免 5 秒轮询覆盖正在编辑的表单
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
-
-  useEffect(() => {
-    if (!open || tab !== 'account' || !accountPid) return
-    void loadBalance(accountPid)
-    // 打开设置或切换回本页签时刷新一次；轮询刷新 state 不重复请求
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, tab, accountPid])
 
   /* ------------------------------ 背景与触感 ------------------------------ */
   /* 拖动过程中只让 RangeSlider 自己跟手渲染，不逐帧改父级 state、不逐帧发请求；
@@ -422,7 +383,8 @@ export function SettingsDialog({
           value={tab}
           onValueChange={(v) => switchTab(v as Tab)}
           options={[
-            { value: 'account', label: '账号与余额' },
+            { value: 'apikeys', label: 'API Key' },
+            { value: 'account', label: '账号与安全' },
             { value: 'providers', label: '提供商' },
             { value: 'control', label: '权限与行为' },
             { value: 'appearance', label: '背景与触感' },
@@ -439,163 +401,43 @@ export function SettingsDialog({
           className="nova-settings-panel nova-scroll min-h-0 max-h-[62vh] overflow-x-hidden overflow-y-auto pr-2.5"
         >
           <div key={tab} className={`nova-tab-panel nova-tab-dir-${tabDir}`}>
-          {tab === 'account' && (() => {
-            const p = accountProvider
-            const accountPanel = state.account ? (
-              <NovaAccountPanel account={state.account} state={state} refreshState={refreshState} onLogout={onLogout} />
-            ) : null
-            if (!p) {
-              return (
-                <div className="flex flex-col gap-4">
-                  {accountPanel}
-                  <div className="rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-4 py-6 text-center text-[13px] text-[#8c9aad]">
-                    还没有配置模型提供商。请到「提供商」页签添加后，再来查看账号与余额。
-                  </div>
-                </div>
-              )
-            }
-            const isCurrentActive = state.active?.active_provider_id === p.id
-            const model = isCurrentActive ? state.active.active_model || p.models[0] || '—' : p.models[0] || '—'
-            const typeLabel = 'OpenAI 兼容'
-            const keyLabel = p.has_key ? p.key_hint || '已保存' : '未填写'
-            const rows = [
-              { k: '账号提供商', v: p.name },
-              { k: '接口类型', v: typeLabel },
-              { k: '当前模型', v: model },
-              { k: 'API Key', v: keyLabel },
-              { k: '本地用户', v: `${state.system.user || '—'}${state.system.admin ? '（管理员）' : '（标准用户）'}` },
-              { k: '可用模型', v: `${(p.models || []).length} 个` },
-            ]
-            const data = balance.data
-            const balances = data?.balances || []
-            const timeText = data?.fetched_at
-              ? new Date(data.fetched_at * 1000).toLocaleTimeString('zh-CN', { hour12: false })
-              : ''
-            return (
-              <div className="flex flex-col gap-4">
-                {accountPanel}
-                <section className="rounded-2xl border border-white/10 bg-[#0a0f16]/45 p-4">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[14px] font-semibold text-[#eef2f7]">模型提供商账号信息</span>
-                    {isCurrentActive && (
-                      <span className="rounded-full border border-[#3f6d8e]/60 bg-[#13334a]/40 px-2 py-0.5 text-[11px] text-[#b6d4ea]">
-                        当前激活
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[12px] leading-relaxed text-[#8492a5]">
-                    以下为当前模型提供商的账号信息；AI Assistant 本地账号与当前系统账号绑定，数据独立保存，API Key 仅以掩码显示。
+          {tab === 'apikeys' && (
+            <ApiKeyPanel
+              providers={state.providers || []}
+              activeProviderId={state.active?.active_provider_id}
+              activeModel={state.active?.active_model}
+              feel={feel}
+              testingId={testingId}
+              onAddProvider={() => {
+                setEditing('new')
+                switchTab('providers')
+              }}
+              onEditProvider={(p) => {
+                setEditing(p)
+                switchTab('providers')
+              }}
+              onTestProvider={(p) => void testProvider(p)}
+            />
+          )}
+
+          {tab === 'account' && (
+            <div className="flex flex-col gap-4">
+              {state.account ? (
+                <NovaAccountPanel account={state.account} state={state} refreshState={refreshState} onLogout={onLogout} />
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-4 py-3.5">
+                <div>
+                  <div className="text-[13px] font-medium text-[#dfe6ef]">API Key 与余额已单独成页</div>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#8492a5]">
+                    模型提供商的 API Key、接口信息与剩余额度统一放在「API Key」页，打开设置时会默认进入那一页。
                   </p>
-                  <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {rows.map((row) => (
-                      <div
-                        key={row.k}
-                        className="flex items-baseline justify-between gap-3 rounded-xl border border-white/8 bg-[#070b11]/35 px-3 py-2"
-                      >
-                        <span className="shrink-0 text-[12px] text-[#8492a5]">{row.k}</span>
-                        <span className="min-w-0 truncate text-right text-[12.5px] text-[#dbe4ee]" title={row.v}>
-                          {row.v}
-                        </span>
-                      </div>
-                    ))}
-                    <div className="flex items-baseline justify-between gap-3 rounded-xl border border-white/8 bg-[#070b11]/35 px-3 py-2 sm:col-span-2">
-                      <span className="shrink-0 text-[12px] text-[#8492a5]">Base URL</span>
-                      <span className="min-w-0 truncate text-right font-mono text-[12px] text-[#cbd6e3]" title={p.base_url}>
-                        {p.base_url}
-                      </span>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-white/10 bg-[#0a0f16]/45 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[14px] font-semibold text-[#eef2f7]">API Key 剩余额度</div>
-                      <p className="mt-1 text-[12px] leading-relaxed text-[#8492a5]">
-                        向 {p.name} 查询当前 Key 的余额，仅读取账户信息，不消耗模型 token。
-                      </p>
-                    </div>
-                    <GlassButton
-                      size="sm"
-                      tint={feel.buttonTint}
-                      disabled={balance.loading}
-                      onClick={() => void loadBalance(p.id)}
-                    >
-                      {balance.loading ? '查询中…' : '刷新余额'}
-                    </GlassButton>
-                  </div>
-
-                  <div className="mt-4">
-                    {balance.loading && (
-                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-[13px] text-[#93a1b3]">
-                        正在查询余额…
-                      </div>
-                    )}
-                    {!balance.loading && balance.error && (
-                      <div className="rounded-xl border border-[#6b3a3a]/60 bg-[#3a1f1f]/30 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#e6b0b0]">
-                        查询失败：{balance.error}
-                      </div>
-                    )}
-                    {!balance.loading && !balance.error && data?.supported === false && (
-                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-[12.5px] leading-relaxed text-[#9aa8ba]">
-                        {data.message || '当前提供商暂不支持余额查询。'}
-                      </div>
-                    )}
-                    {!balance.loading && !balance.error && data?.supported && (
-                      <>
-                        {balances.length > 0 ? (
-                          <div className="grid gap-2.5 sm:grid-cols-2">
-                            {balances.map((b) => (
-                              <div key={b.currency} className="rounded-2xl border border-white/10 bg-[#070b11]/50 px-4 py-3.5">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11.5px] tracking-[0.06em] text-[#8492a5]">
-                                    {b.currency === 'CNY' ? '人民币 · CNY' : b.currency === 'USD' ? '美元 · USD' : b.currency}
-                                  </span>
-                                  <span
-                                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                                      data.is_available
-                                        ? 'border-[#3f6d8e]/60 bg-[#13334a]/40 text-[#b6d4ea]'
-                                        : 'border-[#6b3a3a]/60 bg-[#3a1f1f]/30 text-[#e6b0b0]'
-                                    }`}
-                                  >
-                                    {data.is_available ? '余额可用' : '余额不足'}
-                                  </span>
-                                </div>
-                                <div className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-[#eef2f7]">
-                                  {b.total}
-                                </div>
-                                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-[#8492a5]">
-                                  <span>
-                                    充值余额 <span className="tabular-nums text-[#cbd6e3]">{b.topped_up}</span>
-                                  </span>
-                                  <span>
-                                    赠金余额 <span className="tabular-nums text-[#cbd6e3]">{b.granted}</span>
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-[13px] text-[#93a1b3]">
-                            接口未返回余额明细。
-                          </div>
-                        )}
-                        <p className="mt-3 text-[11.5px] leading-relaxed text-[#7f8da0]">
-                          {timeText ? `更新于 ${timeText} · ` : ''}
-                          余额数据来自 {p.name} 的余额接口，仅供参考，以提供商控制台为准。
-                        </p>
-                      </>
-                    )}
-                    {!balance.loading && !balance.error && !data && (
-                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-[13px] text-[#93a1b3]">
-                        点击「刷新余额」查询 API Key 剩余额度。
-                      </div>
-                    )}
-                  </div>
-                </section>
+                </div>
+                <GlassButton size="sm" tint={feel.buttonTint} onClick={() => switchTab('apikeys')}>
+                  前往 API Key
+                </GlassButton>
               </div>
-            )
-          })()}
+            </div>
+          )}
 
           {tab === 'providers' && (
             <div>

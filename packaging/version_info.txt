@@ -17,12 +17,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'AI-Code-DeepSeek'),
             StringStruct('FileDescription', 'AI Assistant 本地 AI Agent'),
-            StringStruct('FileVersion', '1.10.7.3'),
+            StringStruct('FileVersion', '1.10.7.4'),
             StringStruct('InternalName', 'AI Assistant'),
             StringStruct('LegalCopyright', 'MIT License'),
             StringStruct('OriginalFilename', 'AI Assistant.exe'),
             StringStruct('ProductName', 'AI Assistant'),
-            StringStruct('ProductVersion', '1.10.7.3')
+            StringStruct('ProductVersion', '1.10.7.4')
           ]
         )
       ]
