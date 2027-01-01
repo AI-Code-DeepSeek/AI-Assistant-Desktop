@@ -7,32 +7,29 @@ on:
 
 permissions:
   contents: write
+  workflows: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Download payload
         run: |
           set -euo pipefail
-          ok=0
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            if curl -fL --connect-timeout 20 --max-time 120 -A 'Mozilla/5.0' -o payload.tar.gz 'https://aka.doubaocdn.com/s/8F8zKU5xcc'; then
-              ok=1
-              break
-            fi
-            echo "download attempt $i failed; retrying..."
-            sleep 10
-          done
-          test "$ok" = "1"
-          ls -lh payload.tar.gz
+          curl -fL --retry 5 --retry-delay 5 -A 'Mozilla/5.0' -o payload.tar.gz 'https://aka.doubaocdn.com/s/8F8zKU5xcc'
           tar -tzf payload.tar.gz > /dev/null
       - name: Apply payload
         run: |
           set -euo pipefail
           git rm -r --ignore-unmatch web
           tar -xzf payload.tar.gz -C .
+          git checkout -- .github
+          rm -f payload.tar.gz
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git -c user.name='AI Assistant Sync' -c user.email='ai-assistant-sync@users.noreply.github.com' commit -m 'Sync v1.11.7.6 source and built web assets [skip ci]' || echo 'no changes to commit'
+          git diff --cached --quiet || git commit -m 'Sync v1.11.7.6 source and built web assets [skip ci]'
           git push
