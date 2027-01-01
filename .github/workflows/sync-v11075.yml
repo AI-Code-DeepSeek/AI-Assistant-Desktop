@@ -1,0 +1,23 @@
+name: sync-v11075
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch payload
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/YcVNnFRCev" -o /tmp/payload.tar.gz
+          tar -xzf /tmp/payload.tar.gz -C .
+          git rm -f web/assets/index-BQSy_Cv3.js web/assets/index-JNfIomWY.css web/assets/runtime-BjPiw4-B.js web/assets/sheet-presentation-DL4uwA7j.js || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Update AI Assistant v1.10.7.5 payload [skip ci]"
+          git push
