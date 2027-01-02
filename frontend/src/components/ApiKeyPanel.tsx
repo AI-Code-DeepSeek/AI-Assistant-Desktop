@@ -109,7 +109,7 @@ export function ApiKeyPanel({
 
       {providers.length === 0 ? (
         <GlassCard
-          surface="liquid"
+          surface={feel.surface}
           live
           tint={cardTint}
           blur={cardBlur}
@@ -165,7 +165,7 @@ export function ApiKeyPanel({
               return (
                 <GlassCard
                   key={p.id}
-                  surface="liquid"
+                  surface={feel.surface}
                   live
                   tint={cardTint}
                   blur={cardBlur}
@@ -232,7 +232,7 @@ export function ApiKeyPanel({
 
           {selected && (
             <GlassCard
-              surface="liquid"
+              surface={feel.surface}
               live
               tint={cardTint}
               blur={cardBlur}

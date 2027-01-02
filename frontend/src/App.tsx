@@ -976,7 +976,7 @@ export default function App() {
   /* ------------------------------ 渲染 ------------------------------ */
   const feel = buildGlassFeel(state?.settings?.glass_touch ?? 60)
   return (
-    <GlassSurfaceProvider surface="liquid">
+    <GlassSurfaceProvider surface={feel.surface}>
       <GlassFeelProvider value={state?.settings?.glass_touch ?? 60}>
       <Backdrop background={state?.settings?.background} />
 

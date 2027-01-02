@@ -740,11 +740,11 @@ export function SettingsDialog({
                     </div>
                   </div>
                   <p className="mt-1 text-[12px] leading-normal text-[#8492a5]">
-                    往左更接近毛玻璃，往右更接近液态玻璃，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
+                    最左是纯毛玻璃，只保留模糊，不会有色散或形变；最右是液态玻璃，折射和色散最强，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
                   </p>
                   {glassAutoFallback && (
                     <GlassCard
-                      surface="liquid"
+                      surface={feel.surface}
                       live
                       tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
                       blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}
