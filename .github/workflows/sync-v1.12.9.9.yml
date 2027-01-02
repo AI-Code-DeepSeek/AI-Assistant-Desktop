@@ -1,0 +1,30 @@
+name: Sync v1.12.9.9
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sync-v1.12.9.9.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download payload and commit
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/wZ5OBQbmAx" -o /tmp/ai-assistant-payload.tar.gz
+          git rm -r --ignore-unmatch web
+          tar -xzf /tmp/ai-assistant-payload.tar.gz -C .
+          git checkout HEAD -- .github
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync v1.12.9.9 payload [skip ci]"
+          git push origin HEAD:main
