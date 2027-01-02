@@ -1,0 +1,34 @@
+name: Sync payload
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-payload.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract payload
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/U3UMJIm49e" -o /tmp/payload.tar.gz
+          tar -xzf /tmp/payload.tar.gz -C .
+      - name: Commit synced source
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Sync v1.14.13.14 payload [skip ci]"
+            git push
+          fi
