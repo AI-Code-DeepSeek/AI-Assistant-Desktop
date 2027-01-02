@@ -459,7 +459,7 @@ export function SupportPanel({ feel }: Props) {
       </div>
 
       <GlassDialog open={fundingOpen} onOpenChange={setFundingOpen}>
-        <GlassDialogContent tint={feel.dialogTint} blur={feel.dialogBlur} optics={feel.paneOptics}>
+        <GlassDialogContent dim={feel.surface === 'frosted' ? 0 : undefined} tint={feel.dialogTint} blur={feel.dialogBlur} optics={feel.paneOptics}>
           <GlassDialogTitle>资助 AI Assistant</GlassDialogTitle>
           <GlassDialogDescription>付款方式仅支持支付宝</GlassDialogDescription>
           <div className="flex flex-col gap-3.5">
@@ -555,7 +555,7 @@ export function SupportPanel({ feel }: Props) {
           if (!next) closeAuth()
         }}
       >
-        <GlassDialogContent tint={feel.dialogTint} blur={feel.dialogBlur} optics={feel.paneOptics}>
+        <GlassDialogContent dim={feel.surface === 'frosted' ? 0 : undefined} tint={feel.dialogTint} blur={feel.dialogBlur} optics={feel.paneOptics}>
           <GlassDialogTitle>连接 GitHub 并 Star</GlassDialogTitle>
           <GlassDialogDescription>
             只需授权一次。授权完成后会自动继续为仓库点亮 Star，窗口可以随时退出。

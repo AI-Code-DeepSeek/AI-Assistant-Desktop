@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Folder01Icon, PlusSignIcon, ShutDownIcon } from '@hugeicons/core-free-icons'
 import {
@@ -387,6 +387,7 @@ export function SettingsDialog({
   return (
     <GlassDialog open={open} onOpenChange={onOpenChange}>
       <GlassDialogContent
+        dim={feel.surface === 'frosted' ? 0 : undefined}
         className="w-[min(54rem,calc(100%-2rem))]"
         tint={feel.dialogTint}
         blur={feel.dialogBlur}
@@ -713,7 +714,10 @@ export function SettingsDialog({
                     <div className="text-[14px] font-semibold text-[#eef2f7]">玻璃质感</div>
                     <div className="text-[11.5px] text-[#7f8da0]">当前：{glassFeelName(touch)}</div>
                   </div>
-                  <div className="max-w-md pt-1">
+                  <div
+                    className="nova-frosted-range max-w-md pt-1"
+                    style={{ '--nova-range-frac': String(touch / 100), '--nova-range-pct': `${touch}%` } as CSSProperties}
+                  >
                     <div
                       onPointerUp={flushTouch}
                       onPointerCancel={flushTouch}
@@ -740,7 +744,7 @@ export function SettingsDialog({
                     </div>
                   </div>
                   <p className="mt-1 text-[12px] leading-normal text-[#8492a5]">
-                    最左是纯毛玻璃，只保留模糊，不会有色散或形变；最右是液态玻璃，折射和色散最强，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
+                    最左是纯毛玻璃：完全透明的形状加上 15px 模糊，不会有色散或形变；最右是液态玻璃，折射和色散最强，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
                   </p>
                   {glassAutoFallback && (
                     <GlassCard

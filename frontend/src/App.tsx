@@ -975,6 +975,12 @@ export default function App() {
 
   /* ------------------------------ 渲染 ------------------------------ */
   const feel = buildGlassFeel(state?.settings?.glass_touch ?? 60)
+  useEffect(() => {
+    document.documentElement.dataset.glassMode = feel.surface
+    return () => {
+      delete document.documentElement.dataset.glassMode
+    }
+  }, [feel.surface])
   return (
     <GlassSurfaceProvider surface={feel.surface}>
       <GlassFeelProvider value={state?.settings?.glass_touch ?? 60}>
@@ -1081,6 +1087,7 @@ export default function App() {
           }}
         >
           <GlassDialogContent
+            dim={feel.surface === 'frosted' ? 0 : undefined}
             tint={feel.dialogTint}
             blur={feel.dialogBlur}
             optics={feel.paneOptics}

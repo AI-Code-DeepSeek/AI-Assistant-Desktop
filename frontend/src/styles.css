@@ -1006,3 +1006,132 @@
   50% { transform: translate3d(-34px, -18px, 0) scale(1.05, 0.95); }
   100% { transform: translate3d(16px, 12px, 0) scale(0.96, 1.04); }
 }
+
+/* 毛玻璃模式（玻璃质感 0–25）：完全透明的形状 + 15px 背景模糊，关闭液态玻璃画布、着色、边框与高光 */
+html[data-glass-mode="frosted"] [data-glass-host] {
+  -webkit-backdrop-filter: blur(15px) !important;
+  backdrop-filter: blur(15px) !important;
+}
+html[data-glass-mode="frosted"] [data-glass-host]:not([class*="235d8c"]) {
+  background: transparent !important;
+  border-color: transparent !important;
+  outline-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-glass-mode="frosted"] [data-glass-host][class*="235d8c"] {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-glass-mode="frosted"] [data-glass-host] > canvas,
+html[data-glass-mode="frosted"] [data-glass-popup] > canvas {
+  display: none !important;
+}
+html[data-glass-mode="frosted"] [data-glass-host] > span[aria-hidden],
+html[data-glass-mode="frosted"] [data-glass-popup] [data-glass-hold],
+html[data-glass-mode="frosted"] [data-glass-popup] [data-glass-card-shadow] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-glass-mode="frosted"] [data-glass-popup] {
+  -webkit-backdrop-filter: blur(15px) !important;
+  backdrop-filter: blur(15px) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-glass-mode="frosted"] .nova-frosted-range [data-slot="slider-track"] canvas {
+  display: none !important;
+}
+html[data-glass-mode="frosted"] .nova-frosted-range [data-slot="slider-track"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    #5b9bd5 0%,
+    #5b9bd5 var(--nova-range-pct, 0%),
+    rgba(255, 255, 255, 0.16) var(--nova-range-pct, 0%),
+    rgba(255, 255, 255, 0.16) 100%
+  );
+}
+html[data-glass-mode="frosted"] .nova-frosted-range [data-slot="slider-track"]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 50px) * var(--nova-range-frac, 0));
+  width: 50px;
+  height: 25px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: transparent;
+  -webkit-backdrop-filter: blur(15px) !important;
+  backdrop-filter: blur(15px) !important;
+  z-index: 2;
+}
+html[data-glass-mode="frosted"] [data-slot="switch"],
+html[data-glass-mode="frosted"] [data-slot="checkbox"] {
+  overflow: hidden;
+  background: transparent !important;
+  -webkit-backdrop-filter: blur(15px) !important;
+  backdrop-filter: blur(15px) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22) !important;
+}
+html[data-glass-mode="frosted"] [data-slot="switch"] canvas,
+html[data-glass-mode="frosted"] [data-slot="checkbox"] canvas {
+  display: none !important;
+}
+html[data-glass-mode="frosted"] [data-slot="switch"] {
+  border-radius: 9999px !important;
+}
+html[data-glass-mode="frosted"] [data-slot="switch"][data-checked] {
+  box-shadow: inset 0 0 0 1.5px rgba(91, 155, 213, 0.9) !important;
+}
+html[data-glass-mode="frosted"] [data-slot="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc((100% - 4px) * 0.591);
+  height: calc(100% - 4px);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: transparent;
+  -webkit-backdrop-filter: blur(15px);
+  backdrop-filter: blur(15px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: translateX(0);
+}
+html[data-glass-mode="frosted"] [data-slot="switch"][data-checked]::after {
+  transform: translateX(69.2%);
+}
+html[data-glass-mode="frosted"] [data-slot="checkbox"] {
+  position: relative;
+}
+html[data-glass-mode="frosted"] [data-slot="checkbox"][data-checked] {
+  box-shadow: inset 0 0 0 1.5px rgba(91, 155, 213, 0.9) !important;
+}
+html[data-glass-mode="frosted"] [data-slot="checkbox"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 32%;
+  height: 56%;
+  box-sizing: border-box;
+  border-right: 2px solid #eef6ff;
+  border-bottom: 2px solid #eef6ff;
+  transform: translate(-50%, -55%) rotate(45deg);
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-glass-mode="frosted"] [data-slot="checkbox"][data-checked]::after {
+  opacity: 1;
+}
