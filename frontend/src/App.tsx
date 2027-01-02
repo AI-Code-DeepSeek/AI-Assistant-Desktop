@@ -20,7 +20,7 @@ import { Onboarding } from '@/components/Onboarding'
 import { SettingsDialog } from '@/components/SettingsDialog'
 import { ShutdownScreen } from '@/components/ShutdownScreen'
 import { ApiError, api, readFileAsDataURL } from '@/lib/api'
-import { buildGlassFeel, GlassFeelProvider } from '@/lib/glass-feel'
+import { buildGlassFeel, clampTouch, GlassFeelProvider, glassFeelName } from '@/lib/glass-feel'
 import type {
   Attachment,
   AuthStatus,
@@ -36,6 +36,9 @@ import type {
 } from '@/types'
 
 type View = 'loading' | 'auth' | 'onboarding' | 'main'
+
+const GLASS_AUTO_STORAGE_KEY = 'nova.glass_auto_frosted'
+type GlassAutoFallback = { active: boolean; previous: number }
 
 function BootScreen({ error }: { error: string | null }) {
   return (
@@ -110,6 +113,14 @@ export default function App() {
     return true
   })
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [glassAuto, setGlassAuto] = useState<GlassAutoFallback>({ active: false, previous: 60 })
+  const glassAutoRef = useRef<GlassAutoFallback>({ active: false, previous: 60 })
+  const glassTouchRef = useRef(60)
+  const glassGuardBlockedRef = useRef(true)
+  const glassCooldownUntilRef = useRef(0)
+  const glassAutoToastIdRef = useRef<string | null>(null)
+  const applyAutoFrostRef = useRef<() => void>(() => {})
+  glassTouchRef.current = clampTouch(state?.settings?.glass_touch ?? 60)
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null)
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -194,6 +205,158 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [glassBackdropLive])
+
+  /* ------------------------------ 玻璃质感：卡顿自动降级 ------------------------------ */
+  function syncGlassAuto(next: GlassAutoFallback) {
+    glassAutoRef.current = next
+    setGlassAuto(next)
+    try {
+      if (next.active) window.localStorage.setItem(GLASS_AUTO_STORAGE_KEY, JSON.stringify({ previous: next.previous }))
+      else window.localStorage.removeItem(GLASS_AUTO_STORAGE_KEY)
+    } catch {
+      /* localStorage 不可用时仅保留本次会话状态 */
+    }
+  }
+
+  function dismissGlassAutoToast() {
+    if (glassAutoToastIdRef.current) {
+      toast.dismiss(glassAutoToastIdRef.current)
+      glassAutoToastIdRef.current = null
+    }
+  }
+
+  async function restoreGlassTouch(value?: number) {
+    const raw = value ?? glassAutoRef.current.previous
+    const target = clampTouch(raw) > 0 ? clampTouch(raw) : 60
+    glassCooldownUntilRef.current = performance.now() + 120000
+    dismissGlassAutoToast()
+    syncGlassAuto({ active: false, previous: target })
+    patchSettingsLocal({ glass_touch: target })
+    try {
+      await postSettings({ glass_touch: target })
+      toast.success('已恢复玻璃质感', { description: `当前：${glassFeelName(target)}` })
+    } catch (e: any) {
+      toast.error('恢复玻璃质感失败', { description: e?.message || '未知错误' })
+      refreshState(true).catch(() => {})
+    }
+  }
+
+  async function applyAutoFrost() {
+    if (glassAutoRef.current.active) return
+    const current = clampTouch(stateRef.current?.settings?.glass_touch ?? 60)
+    if (current <= 0) return
+    const previous = current
+    glassCooldownUntilRef.current = performance.now() + 180000
+    syncGlassAuto({ active: true, previous })
+    patchSettingsLocal({ glass_touch: 0 })
+    glassAutoToastIdRef.current = toast('检测到运行卡顿，已自动切换到毛玻璃', {
+      description: '可在「设置 → 背景与触感」随时调回来。',
+      action: { label: '调回来', onAction: () => void restoreGlassTouch(previous) },
+    })
+    try {
+      await postSettings({ glass_touch: 0 })
+    } catch {
+      /* 本地已先降级，保存失败不影响本次切换 */
+    }
+  }
+  applyAutoFrostRef.current = () => {
+    void applyAutoFrost()
+  }
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(GLASS_AUTO_STORAGE_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw)
+      const previous = clampTouch(parsed?.previous)
+      if (previous > 0) {
+        const next = { active: true, previous }
+        glassAutoRef.current = next
+        setGlassAuto(next)
+      }
+    } catch {
+      /* 忽略损坏的本地记录 */
+    }
+  }, [])
+
+  useEffect(() => {
+    glassGuardBlockedRef.current =
+      view !== 'main' || settingsOpen || confirmOpen || !!lightboxSrc || shutdown || glassAuto.active || !state
+    if (view !== 'main' || settingsOpen || confirmOpen || !!lightboxSrc || shutdown) {
+      glassCooldownUntilRef.current = Math.max(glassCooldownUntilRef.current, performance.now() + 1000)
+    }
+  }, [view, settingsOpen, confirmOpen, lightboxSrc, shutdown, glassAuto.active, state])
+
+  useEffect(() => {
+    if (!state || !glassAutoRef.current.active) return
+    if (clampTouch(state.settings.glass_touch) !== 0) {
+      syncGlassAuto({ active: false, previous: clampTouch(state.settings.glass_touch) })
+    }
+  }, [state])
+
+  useEffect(() => {
+    let raf = 0
+    let readySince = 0
+    let last = 0
+    let windowStart = 0
+    let frames = 0
+    let slowFrames = 0
+    let badWindows = 0
+
+    const reset = () => {
+      readySince = 0
+      last = 0
+      windowStart = 0
+      frames = 0
+      slowFrames = 0
+      badWindows = 0
+    }
+
+    const tick = (now: number) => {
+      raf = window.requestAnimationFrame(tick)
+      const ready =
+        !glassGuardBlockedRef.current &&
+        document.visibilityState === 'visible' &&
+        document.hasFocus() &&
+        now >= glassCooldownUntilRef.current
+      if (!ready) {
+        reset()
+        return
+      }
+      if (!readySince) {
+        readySince = now
+        return
+      }
+      if (now - readySince < 3500) return
+      if (!last) {
+        last = now
+        windowStart = now
+        frames = 0
+        slowFrames = 0
+        return
+      }
+      const dt = now - last
+      last = now
+      frames += 1
+      if (dt >= 50) slowFrames += 1
+      const span = now - windowStart
+      if (span < 2000) return
+      const fps = (frames * 1000) / span
+      const slowRatio = slowFrames / Math.max(1, frames)
+      if (fps < 28 || (fps < 34 && slowRatio >= 0.35)) badWindows += 1
+      else badWindows = 0
+      frames = 0
+      slowFrames = 0
+      windowStart = now
+      if (badWindows >= 2 || (fps < 15 && span >= 1500)) {
+        badWindows = 0
+        if (glassTouchRef.current > 0) applyAutoFrostRef.current()
+      }
+    }
+
+    raf = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(raf)
+  }, [])
 
   /* ------------------------------ 同步工具 ------------------------------ */
   const setStateBoth = (st: StatePayload) => {
@@ -880,7 +1043,19 @@ export default function App() {
           onPermissionChange={handlePermissionChange}
           onApprovalModeChange={handleApprovalModeChange}
           onVisionChange={handleVisionChange}
-          onGlassTouchChange={(v) => patchSettingsLocal({ glass_touch: v })}
+          onGlassTouchChange={(v) => {
+            const next = clampTouch(v)
+            glassCooldownUntilRef.current = performance.now() + 120000
+            if (glassAutoRef.current.active) {
+              dismissGlassAutoToast()
+              syncGlassAuto({ active: false, previous: next > 0 ? next : 60 })
+            }
+            patchSettingsLocal({ glass_touch: next })
+          }}
+          glassAutoFallback={glassAuto.active ? { previous: glassAuto.previous } : null}
+          onRestoreGlassTouch={() => {
+            void restoreGlassTouch()
+          }}
           onLogout={handleLogout}
         />
       )}

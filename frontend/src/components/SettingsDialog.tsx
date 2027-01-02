@@ -32,7 +32,7 @@ import { ProviderForm } from '@/components/ProviderForm'
 import { SupportHeartIcon, SupportPanel } from '@/components/SupportPanel'
 import { api, uploadBackground } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT, PERMISSION_ROWS } from '@/lib/data'
-import { buildGlassFeel } from '@/lib/glass-feel'
+import { buildGlassFeel, glassFeelName } from '@/lib/glass-feel'
 import type {
   ChatRecord,
   ConfirmState,
@@ -65,6 +65,8 @@ type Props = {
   onApprovalModeChange: (mode: 'auto' | 'confirm') => void
   onVisionChange: (value: boolean) => void
   onGlassTouchChange: (value: number) => void
+  glassAutoFallback: { previous: number } | null
+  onRestoreGlassTouch: () => void
   onLogout: () => void | Promise<void>
 }
 
@@ -85,6 +87,8 @@ export function SettingsDialog({
   onApprovalModeChange,
   onVisionChange,
   onGlassTouchChange,
+  glassAutoFallback,
+  onRestoreGlassTouch,
   onLogout,
 }: Props) {
   const [tab, setTab] = useState<Tab>('apikeys')
@@ -177,6 +181,17 @@ export function SettingsDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    const tr = touchRef.current
+    if (tr.saving || tr.pending !== null || tr.timer) return
+    const next = Math.min(100, Math.max(0, Math.round(Number(state.settings.glass_touch ?? 60))))
+    if (next !== tr.saved) {
+      tr.saved = next
+      setTouch(next)
+    }
+  }, [open, state.settings.glass_touch])
+
   /* ------------------------------ 背景与触感 ------------------------------ */
   /* 拖动过程中只让 RangeSlider 自己跟手渲染，不逐帧改父级 state、不逐帧发请求；
      停手/松手后合并成一次保存，并只刷新一次全局状态。 */
@@ -219,7 +234,7 @@ export function SettingsDialog({
     } catch (e: any) {
       setTouch(previous)
       onGlassTouchChange(previous)
-      toast.error('保存 Liquid Glass 触感失败', { description: e?.message || '未知错误' })
+      toast.error('保存玻璃质感设置失败', { description: e?.message || '未知错误' })
     } finally {
       tr.saving = false
       if (tr.pending !== null) {
@@ -433,24 +448,6 @@ export function SettingsDialog({
               {state.account ? (
                 <NovaAccountPanel account={state.account} state={state} refreshState={refreshState} onLogout={onLogout} />
               ) : null}
-              <GlassCard
-                surface="liquid"
-                live
-                tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
-                blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}
-                optics={feel.optics}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5"
-              >
-                <div>
-                  <div className="text-[13px] font-medium text-[#f2f6fb]">API Key 与余额已单独成页</div>
-                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#a7b5c7]">
-                    模型提供商的 API Key、接口信息与剩余额度统一放在「API Key」页，打开设置时会默认进入那一页。
-                  </p>
-                </div>
-                <GlassButton size="sm" tint={feel.buttonTint} onClick={() => switchTab('apikeys')}>
-                  前往 API Key
-                </GlassButton>
-              </GlassCard>
             </div>
           )}
 
@@ -713,32 +710,58 @@ export function SettingsDialog({
 
                 <section className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <div className="text-[14px] font-semibold text-[#eef2f7]">Liquid Glass</div>
-                    <div className="text-[11.5px] text-[#7f8da0]">0 柔雾克制 · 60 默认 · 100 原生苹果</div>
+                    <div className="text-[14px] font-semibold text-[#eef2f7]">玻璃质感</div>
+                    <div className="text-[11.5px] text-[#7f8da0]">当前：{glassFeelName(touch)}</div>
                   </div>
-                  <div
-                    className="pt-1"
-                    onPointerUp={flushTouch}
-                    onPointerCancel={flushTouch}
-                    onKeyUp={flushTouch}
-                    onBlur={flushTouch}
-                  >
-                    <RangeSlider
-                      label="玻璃触感"
-                      value={touch}
-                      onChange={queueTouch}
-                      min={0}
-                      max={100}
-                      step={1}
-                      color={ACCENT_COLOR}
-                      size="md"
-                      theme="dark"
-                      {...feel.slider}
-                    />
+                  <div className="max-w-md pt-1">
+                    <div
+                      onPointerUp={flushTouch}
+                      onPointerCancel={flushTouch}
+                      onKeyUp={flushTouch}
+                      onBlur={flushTouch}
+                    >
+                      <RangeSlider
+                        label="玻璃触感"
+                        value={touch}
+                        onChange={queueTouch}
+                        min={0}
+                        max={100}
+                        step={1}
+                        showValue={false}
+                        color={ACCENT_COLOR}
+                        size="md"
+                        theme="dark"
+                        {...feel.slider}
+                      />
+                    </div>
+                    <div className="-mt-1 flex items-center justify-between px-1 text-[11.5px] text-[#8fa1b7]">
+                      <span>毛玻璃</span>
+                      <span>液态玻璃</span>
+                    </div>
                   </div>
-                  <p className="text-[12px] leading-normal text-[#8492a5]">
-                    数值越大，玻璃越清透，边缘折射、色散、高光与按压回弹越强，越接近原生 Apple Liquid Glass。松手即保存，作用于输入框、弹窗、通知、开关、复选框、清透按钮与滑块本身；标签页与下拉框的材质由组件内部固定，不随此值变化。
+                  <p className="mt-1 text-[12px] leading-normal text-[#8492a5]">
+                    往左更接近毛玻璃，往右更接近液态玻璃，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
                   </p>
+                  {glassAutoFallback && (
+                    <GlassCard
+                      surface="liquid"
+                      live
+                      tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
+                      blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}
+                      optics={feel.optics}
+                      className="relative mt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3"
+                    >
+                      <div>
+                        <div className="text-[12.5px] font-medium text-[#f2f6fb]">已因运行卡顿自动切换到毛玻璃</div>
+                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#a7b5c7]">
+                          你可以点右侧按钮恢复之前的设置，也可以直接把滑块往右拖。
+                        </p>
+                      </div>
+                      <GlassButton size="md" tint={feel.buttonTint} onClick={onRestoreGlassTouch}>
+                        调回来
+                      </GlassButton>
+                    </GlassCard>
+                  )}
                 </section>
               </div>
             )
