@@ -114,9 +114,10 @@ export function MainShell(props: Props) {
   const modelLabel = cur ? `${cur.model}${curProvider ? ' · ' + curProvider.name : ''}` : '未配置模型'
   const running = !!runtime
   const subtitle = running ? runtime?.status || '运行中…' : chat ? `${modelLabel} · 标准用户权限` : '选择或新建一个任务'
+  const executing = running && (runtime?.status || '').startsWith('正在执行')
 
   return (
-    <div className="nova-view-enter relative z-10 flex h-full w-full overflow-hidden">
+    <div className="nova-app-view relative z-10 flex h-full w-full overflow-hidden">
       <Sidebar
         open={sidebarOpen}
         onClose={onCloseSidebar}
@@ -149,7 +150,16 @@ export function MainShell(props: Props) {
             <div className="truncate text-[15px] leading-snug font-semibold tracking-[-0.01em] text-[#f2f5f9]">
               {chat?.title || '新任务'}
             </div>
-            <div className="truncate text-[12px] leading-snug text-[#8492a5]">{subtitle}</div>
+            <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-snug text-[#8492a5]">
+              {running && (
+                <span className={`nova-run-bars ${executing ? 'nova-run-bars-control' : ''}`} aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+              <span className="truncate">{subtitle}</span>
+            </div>
           </div>
 
           <GlassSelect

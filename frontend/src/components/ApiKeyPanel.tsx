@@ -6,6 +6,7 @@ import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { api } from '@/lib/api'
 import { ACCENT_TINT } from '@/lib/data'
+import { openRechargePage, rechargeUrlFor } from '@/lib/recharge'
 import type { GlassFeel } from '@/lib/glass-feel'
 import type { AccountBalance, Provider } from '@/types'
 
@@ -84,6 +85,7 @@ export function ApiKeyPanel({
   }, [selectedId])
 
   const selected = providers.find((p) => p.id === selectedId) || pickDefault(providers, activeProviderId)
+  const selectedRechargeUrl = selected ? rechargeUrlFor(selected) : null
   const data = balance.data
   const balances = data?.balances || []
   const timeText = data?.fetched_at
@@ -158,10 +160,11 @@ export function ApiKeyPanel({
           </div>
 
           <div className="relative z-10 flex flex-col gap-3">
-            {providers.map((p) => {
+            {providers.map((p, idx) => {
               const isActive = p.id === activeProviderId
               const isSelected = p.id === selectedId
               const keyText = p.has_key ? p.key_hint || '已保存' : '未填写'
+              const rechargeUrl = rechargeUrlFor(p)
               return (
                 <GlassCard
                   key={p.id}
@@ -170,9 +173,10 @@ export function ApiKeyPanel({
                   tint={cardTint}
                   blur={cardBlur}
                   optics={feel.optics}
-                  className={`relative rounded-2xl px-3.5 py-3 ${
+                  className={`nova-provider-card relative rounded-2xl px-3.5 py-3 ${
                     isActive ? 'ring-1 ring-[#8cc4ec]/35' : ''
                   }`}
+                  style={{ animationDelay: `${Math.min(idx, 10) * 38}ms` }}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[14px] font-semibold text-[#f2f6fb]">{p.name}</span>
@@ -224,6 +228,16 @@ export function ApiKeyPanel({
                     >
                       {isSelected ? '正在查看余额' : '查看余额'}
                     </GlassButton>
+                    {rechargeUrl && (
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
+                        className={ACCENT_TINT}
+                        onClick={() => openRechargePage(rechargeUrl)}
+                      >
+                        充值
+                      </GlassButton>
+                    )}
                   </div>
                 </GlassCard>
               )
@@ -251,14 +265,26 @@ export function ApiKeyPanel({
                     向 {selected.name} 查询当前 Key 的余额，仅读取账户信息，不消耗模型 token。
                   </p>
                 </div>
-                <GlassButton
-                  size="sm"
-                  tint={feel.buttonTint}
-                  disabled={balance.loading}
-                  onClick={() => void loadBalance(selected.id)}
-                >
-                  {balance.loading ? '查询中…' : '刷新余额'}
-                </GlassButton>
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedRechargeUrl && (
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
+                      className={ACCENT_TINT}
+                      onClick={() => openRechargePage(selectedRechargeUrl)}
+                    >
+                      充值
+                    </GlassButton>
+                  )}
+                  <GlassButton
+                    size="sm"
+                    tint={feel.buttonTint}
+                    disabled={balance.loading}
+                    onClick={() => void loadBalance(selected.id)}
+                  >
+                    {balance.loading ? '查询中…' : '刷新余额'}
+                  </GlassButton>
+                </div>
               </div>
 
               <div className="mt-4">

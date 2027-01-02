@@ -93,11 +93,13 @@ export function SettingsDialog({
 }: Props) {
   const [tab, setTab] = useState<Tab>('apikeys')
   const [tabDir, setTabDir] = useState<'forward' | 'backward'>('forward')
+  const [tabPulse, setTabPulse] = useState(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   function switchTab(next: Tab) {
     if (next === tab || !TAB_ORDER.includes(next)) return
     setTabDir(TAB_ORDER.indexOf(next) > TAB_ORDER.indexOf(tab) ? 'forward' : 'backward')
+    setTabPulse((n) => n + 1)
     scrollRef.current?.scrollTo({ top: 0 })
     setTab(next)
   }
@@ -426,6 +428,7 @@ export function SettingsDialog({
           ref={scrollRef}
           className="nova-settings-panel nova-scroll min-h-0 max-h-[62vh] overflow-x-hidden overflow-y-auto pr-2.5"
         >
+          <span key={tabPulse} className="nova-tab-sweep" aria-hidden="true" />
           <div key={tab} className={`nova-tab-panel nova-tab-dir-${tabDir}`}>
           {tab === 'apikeys' && (
             <ApiKeyPanel

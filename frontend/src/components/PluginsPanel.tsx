@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { GlassButton } from '@/components/liquid-glass'
@@ -129,11 +129,63 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
   const [savingPlugin, setSavingPlugin] = useState(false)
   const [busyId, setBusyId] = useState('')
   const [installOpen, setInstallOpen] = useState(false)
+  const [installClosing, setInstallClosing] = useState(false)
   const [installSpec, setInstallSpec] = useState('')
   const [installErr, setInstallErr] = useState('')
   const [installing, setInstalling] = useState(false)
+  const [draftClosing, setDraftClosing] = useState(false)
+  const installTimerRef = useRef<number | null>(null)
+  const draftTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (installTimerRef.current) window.clearTimeout(installTimerRef.current)
+      if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current)
+    }
+  }, [])
+
+  function clearInstallExit() {
+    if (installTimerRef.current) {
+      window.clearTimeout(installTimerRef.current)
+      installTimerRef.current = null
+    }
+    setInstallClosing(false)
+  }
+
+  function clearDraftExit() {
+    if (draftTimerRef.current) {
+      window.clearTimeout(draftTimerRef.current)
+      draftTimerRef.current = null
+    }
+    setDraftClosing(false)
+  }
+
+  function closeDraft() {
+    if (!draft || draftClosing) return
+    setDraftClosing(true)
+    draftTimerRef.current = window.setTimeout(() => {
+      setDraft(null)
+      setDraftClosing(false)
+      setPluginErr('')
+      draftTimerRef.current = null
+    }, 240)
+  }
+
+  function animateCloseInstall(resetSpec = false) {
+    if (installTimerRef.current) window.clearTimeout(installTimerRef.current)
+    setInstallClosing(true)
+    installTimerRef.current = window.setTimeout(() => {
+      setInstallOpen(false)
+      setInstallClosing(false)
+      setInstallErr('')
+      if (resetSpec) setInstallSpec('')
+      installTimerRef.current = null
+    }, 240)
+  }
 
   function openNewPlugin() {
+    clearInstallExit()
+    clearDraftExit()
     setPluginErr('')
     setInstallOpen(false)
     setInstallErr('')
@@ -141,6 +193,8 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
   }
 
   function openEditPlugin(p: Plugin) {
+    clearInstallExit()
+    clearDraftExit()
     setPluginErr('')
     setInstallOpen(false)
     setInstallErr('')
@@ -148,6 +202,8 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
   }
 
   function openAddPlugin() {
+    clearInstallExit()
+    clearDraftExit()
     setDraft(null)
     setPluginErr('')
     setInstallErr('')
@@ -156,8 +212,7 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
 
   function closeAddPlugin() {
     if (installing) return
-    setInstallOpen(false)
-    setInstallErr('')
+    animateCloseInstall(true)
   }
 
   async function submitAddPlugin() {
@@ -174,8 +229,7 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
       const installed: Plugin[] = Array.isArray(res?.installed) ? res.installed : res?.plugin ? [res.plugin] : []
       const warnings: string[] = Array.isArray(res?.warnings) ? res.warnings : []
       await refreshState(true)
-      setInstallOpen(false)
-      setInstallSpec('')
+      animateCloseInstall(true)
       const first = installed[0]
       const title = installed.length > 1
         ? `已添加 ${installed.length} 个插件`
@@ -253,7 +307,7 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
     try {
       await api('/api/plugins', { method: 'POST', body })
       toast.success(draft.isNew ? '插件已创建' : '插件已保存')
-      setDraft(null)
+      closeDraft()
       await refreshState(true)
     } catch (e: any) {
       setPluginErr(e?.message || '保存插件失败')
@@ -287,7 +341,7 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
       action: async () => {
         try {
           await api(`/api/plugins/${encodeURIComponent(p.id)}`, { method: 'DELETE' })
-          if (draft && draft.id === p.id) setDraft(null)
+          if (draft && draft.id === p.id) closeDraft()
           await refreshState(true)
           toast('插件已删除')
         } catch (e: any) {
@@ -345,7 +399,11 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
         )}
 
         {installOpen && (
-          <div className="nova-editor-enter flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5">
+          <div
+            data-closing={installClosing ? 'true' : 'false'}
+            aria-hidden={installClosing || undefined}
+            className={`${installClosing ? 'nova-editor-leave' : 'nova-editor-enter'} flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5`}
+          >
             <div className="text-[13px] font-medium text-[#e7eef7]">添加插件</div>
             {installErr && (
               <div
@@ -464,7 +522,12 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
         ))}
 
         {draft && (
-          <div key={draft.id || 'new-plugin'} className="nova-editor-enter flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5">
+          <div
+            key={draft.id || 'new-plugin'}
+            data-closing={draftClosing ? 'true' : 'false'}
+            aria-hidden={draftClosing || undefined}
+            className={`${draftClosing ? 'nova-editor-leave' : 'nova-editor-enter'} flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5`}
+          >
             <div className="text-[13px] font-medium text-[#e7eef7]">
               {draft.isNew ? '新建插件' : `编辑插件「${draft.name || draft.id}」`}
             </div>
@@ -643,10 +706,9 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               <GlassButton
                 size="md"
                 tint={feel.buttonTint}
-                disabled={savingPlugin}
+                disabled={savingPlugin || draftClosing}
                 onClick={() => {
-                  setDraft(null)
-                  setPluginErr('')
+                  closeDraft()
                 }}
               >
                 取消

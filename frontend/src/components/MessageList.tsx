@@ -32,9 +32,13 @@ const STATUS_COLOR: Record<string, string> = {
   waiting_approval: 'text-[#e2c58c]',
 }
 
-function NovaAvatar() {
+function NovaAvatar({ live = false }: { live?: boolean }) {
   return (
-    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e8eef6]">
+    <span
+      className={`nova-avatar relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#e8eef6] ${
+        live ? 'nova-avatar-live' : ''
+      }`}
+    >
       <BrandMark size={13} />
     </span>
   )
@@ -43,27 +47,40 @@ function NovaAvatar() {
 function ThinkingBlock({
   text,
   defaultOpen = false,
+  live = false,
 }: {
   text: string
   defaultOpen?: boolean
+  live?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="nova-think mb-2">
+    <div className={`nova-think mb-2 ${live ? 'nova-think-live' : ''}`}>
       <button
         type="button"
         className="nova-think-btn"
         aria-expanded={open}
+        aria-live={live ? 'polite' : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="nova-think-arrow" data-open={open ? 'true' : 'false'}>
           ▸
         </span>
-        <span>思考过程</span>
+        <span>{live ? '正在思考' : '思考过程'}</span>
+        {live && (
+          <span className="nova-think-bars" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
       </button>
       <div className="nova-collapse" data-open={open ? 'true' : 'false'}>
         <div className="nova-collapse-inner">
-          <div className="nova-think-body">{text}</div>
+          <div className="nova-think-body">
+            {text}
+            {live && <span className="nova-think-caret" aria-hidden="true" />}
+          </div>
         </div>
       </div>
     </div>
@@ -89,6 +106,8 @@ function ToolCard({
 }) {
   const st = m.status || 'done'
   const toolName = m.name || ''
+  const isComputer = toolName === 'computer'
+  const running = st === 'running'
   const feel = useGlassFeel()
   const summary = summarizeArgs(toolName, m.args) || ''
   const [busy, setBusy] = useState(false)
@@ -105,21 +124,39 @@ function ToolCard({
   }
 
   return (
-    <div className="nova-msg-tool nova-tool-card overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f16]/55">
+    <div
+      className={`nova-msg-tool nova-tool-card overflow-hidden rounded-2xl border border-white/10 bg-[#0a0f16]/55 ${
+        isComputer ? 'nova-tool-computer' : ''
+      } ${running ? 'nova-tool-running' : ''} nova-tool-status-${st}`}
+      data-tool={toolName}
+      data-status={st}
+    >
+      {running && (
+        <span className="nova-tool-progress" aria-hidden="true">
+          <i />
+        </span>
+      )}
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="nova-tool-head flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left"
+        className="nova-tool-head relative flex w-full cursor-pointer items-center gap-3 overflow-hidden px-3.5 py-2.5 text-left"
       >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[12px] font-medium text-[#c5d2e2]">
+        <span className="nova-tool-icon flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[12px] font-medium text-[#c5d2e2]">
           {glyph}
+          {isComputer && <span className="nova-tool-radar" aria-hidden="true" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[13.5px] font-semibold leading-snug text-[#e9eef5]">{label}</span>
           {summary && <span className="truncate text-[12.5px] leading-snug text-[#8b99ac]">{summary}</span>}
         </span>
-        <span className={`shrink-0 text-[12px] font-medium ${STATUS_COLOR[st] || 'text-[#93a1b3]'}`}>
+        {isComputer && running && (
+          <span className="nova-cursor-path" aria-hidden="true">
+            <i />
+          </span>
+        )}
+        <span className={`nova-tool-status inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium ${STATUS_COLOR[st] || 'text-[#93a1b3]'}`}>
+          {running && <span className="nova-tool-status-dot" aria-hidden="true" />}
           {STATUS_TEXT[st] || st}
         </span>
         <span className="nova-tool-chevron w-3 shrink-0 text-center text-[11px] text-[#7c8a9c]" data-open={open ? 'true' : 'false'}>
@@ -154,14 +191,29 @@ function ToolCard({
 
       {m.image && (
         <div className="px-3.5 pb-3">
-          <img
-            src={`/api/${m.image}`}
-            data-zoom={`/api/${m.image}`}
-            loading="lazy"
-            alt="屏幕截图"
-            onClick={() => onZoom(`/api/${m.image}`)}
-            className="nova-msg-image max-h-64 max-w-full cursor-pointer rounded-xl border border-white/10 object-contain"
-          />
+          {isComputer ? (
+            <div className="nova-computer-shot">
+              <img
+                src={`/api/${m.image}`}
+                data-zoom={`/api/${m.image}`}
+                loading="lazy"
+                alt="屏幕截图"
+                onClick={() => onZoom(`/api/${m.image}`)}
+                className="nova-msg-image block max-h-64 max-w-full cursor-pointer rounded-xl border border-white/10 object-contain"
+              />
+              <span className="nova-computer-corners" aria-hidden="true" />
+              <span className="nova-computer-scanline" aria-hidden="true" />
+            </div>
+          ) : (
+            <img
+              src={`/api/${m.image}`}
+              data-zoom={`/api/${m.image}`}
+              loading="lazy"
+              alt="屏幕截图"
+              onClick={() => onZoom(`/api/${m.image}`)}
+              className="nova-msg-image max-h-64 max-w-full cursor-pointer rounded-xl border border-white/10 object-contain"
+            />
+          )}
         </div>
       )}
 
@@ -309,6 +361,7 @@ export function MessageList({
 
   const messages = chat?.messages || []
   const showHero = !chat || (messages.length === 0 && !runtime)
+  const isExecuting = !!(runtime?.status || '').startsWith('正在执行')
 
   useEffect(() => {
     const el = boxRef.current
@@ -374,7 +427,7 @@ export function MessageList({
       className="nova-scroll min-h-0 flex-1 overflow-y-auto"
     >
       {showHero ? (
-        <div className="nova-hero mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center px-5 py-8 sm:px-8">
+        <div key="__hero__" className="nova-hero nova-chat-page mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center px-5 py-8 sm:px-8">
           <div className="mb-4 flex size-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#eef3f9]">
             <BrandMark size={22} />
           </div>
@@ -403,7 +456,7 @@ export function MessageList({
           </div>
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-[880px] flex-col gap-5 px-4 py-6 sm:px-8">
+        <div key={scrollKey} className="nova-chat-page mx-auto flex w-full max-w-[880px] flex-col gap-5 px-4 py-6 sm:px-8">
           {messages.map((m) => (
             <RecordView
               key={m.id}
@@ -418,15 +471,49 @@ export function MessageList({
 
           {runtime && (
             <div className="nova-stream-live flex items-start gap-3">
-              <NovaAvatar />
+              <NovaAvatar live />
               <div className="min-w-0 flex-1">
-                {draft.reasoning && <ThinkingBlock text={draft.reasoning} defaultOpen={!draft.text} />}
-                <div className="rounded-[20px] border border-white/10 bg-[#0b121b]/62 px-4 py-3 transition-[border-color] duration-500">
+                {draft.reasoning && <ThinkingBlock text={draft.reasoning} defaultOpen={!draft.text} live />}
+                {!draft.reasoning && !draft.text && !isExecuting && (
+                  <div className="nova-think nova-think-live nova-think-waiting mb-2">
+                    <div className="nova-think-btn" aria-live="polite">
+                      <span className="nova-think-arrow" data-open="true">▸</span>
+                      <span>正在思考</span>
+                      <span className="nova-typing" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    </div>
+                    <div className="nova-think-scan" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                  </div>
+                )}
+                <div
+                  className={`nova-live-bubble rounded-[20px] border border-white/10 bg-[#0b121b]/62 px-4 py-3 transition-[border-color] duration-500 ${
+                    isExecuting ? 'nova-live-control' : ''
+                  }`}
+                >
                   {draft.text ? (
                     <div className="md" dangerouslySetInnerHTML={{ __html: md(draft.text) }} />
                   ) : (
-                    <span className="inline-flex items-center text-[14px] text-[#8ea0b5]">
-                      正在生成
+                    <span className="nova-live-line">
+                      {isExecuting ? (
+                        <span className="nova-live-control-glyph" aria-hidden="true">
+                          <i />
+                          <i />
+                        </span>
+                      ) : (
+                        <span className="nova-live-think-glyph" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      )}
+                      {isExecuting ? '正在操控电脑' : draft.reasoning ? '正在整理回答' : '正在生成'}
                       <span className="nova-typing" aria-hidden="true">
                         <span />
                         <span />
@@ -435,8 +522,13 @@ export function MessageList({
                     </span>
                   )}
                 </div>
-                <div className="mt-1.5 pl-1 text-[11.5px] text-[#8594a8]">
-                  {runtime.status || '正在思考…'}
+                <div className="nova-live-status mt-1.5 pl-1 text-[11.5px] text-[#8594a8]">
+                  {isExecuting && (
+                    <span className="nova-cursor-mini" aria-hidden="true">
+                      <i />
+                    </span>
+                  )}
+                  <span className="nova-live-status-text">{runtime.status || '正在思考…'}</span>
                   <span className="nova-typing" aria-hidden="true">
                     <span />
                     <span />

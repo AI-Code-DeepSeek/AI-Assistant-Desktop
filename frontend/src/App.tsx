@@ -981,11 +981,21 @@ export default function App() {
       delete document.documentElement.dataset.glassMode
     }
   }, [feel.surface])
+  const pageKey = shutdown
+    ? 'shutdown'
+    : view === 'auth' && authStatus
+      ? `auth-${authStatus.setup_required ? 'setup' : 'login'}`
+      : !state || view === 'loading'
+        ? 'boot'
+        : view === 'onboarding'
+          ? 'onboarding'
+          : 'main'
   return (
     <GlassSurfaceProvider surface="liquid">
       <GlassFeelProvider value={state?.settings?.glass_touch ?? 60}>
       <Backdrop background={state?.settings?.background} />
 
+      <div key={pageKey} className="nova-page-swap relative h-full w-full">
       {shutdown ? (
         <ShutdownScreen />
       ) : view === 'auth' && authStatus ? (
@@ -1035,6 +1045,7 @@ export default function App() {
           onCloseSidebar={closeSidebar}
         />
       )}
+      </div>
 
       {state && !shutdown && (
         <SettingsDialog
