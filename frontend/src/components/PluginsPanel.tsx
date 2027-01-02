@@ -10,7 +10,6 @@ import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { api } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT } from '@/lib/data'
-import type { GlassFeel } from '@/lib/glass-feel'
 import type { ConfirmState, Plugin, StatePayload } from '@/types'
 
 const TEXTAREA_CLASS =
@@ -48,7 +47,6 @@ type Props = {
   plugins: Plugin[]
   refreshState: (silent?: boolean) => Promise<StatePayload | null>
   onAskConfirm: (confirm: ConfirmState) => void
-  feel: GlassFeel
 }
 
 function newDraft(): PluginDraft {
@@ -123,7 +121,7 @@ function Field({ label, children, className = '' }: { label: string; children: R
   )
 }
 
-export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Props) {
+export function PluginsPanel({ plugins, refreshState, onAskConfirm }: Props) {
   const [draft, setDraft] = useState<PluginDraft | null>(null)
   const [pluginErr, setPluginErr] = useState('')
   const [savingPlugin, setSavingPlugin] = useState(false)
@@ -374,7 +372,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
           <div className="flex flex-wrap items-center gap-2">
             <GlassButton
               size="sm"
-              tint={feel.buttonTint}
               onClick={openAddPlugin}
             >
               添加插件
@@ -417,9 +414,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               <GlassInput
                 size="md"
                 className="w-full"
-                tint={feel.inputTint}
-                blur={feel.inputBlur}
-                optics={feel.optics}
                 aria-label="插件地址"
                 spellCheck={false}
                 placeholder="例如：插件名、@作者/作品@版本号，或 https:// 插件地址"
@@ -452,7 +446,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               </GlassButton>
               <GlassButton
                 size="md"
-                tint={feel.buttonTint}
                 disabled={installing}
                 onClick={closeAddPlugin}
               >
@@ -499,13 +492,11 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                 checked={p.enabled}
                 disabled={busyId === p.id}
                 onChange={(v) => void togglePlugin(p, v)}
-                refraction={feel.switchRefraction}
-                lensScale={feel.switchLensScale}
-                knobBounce={feel.switchKnobBounce}
+
               />
             </div>
             <div className="flex items-center gap-2">
-              <GlassButton size="sm" tint={feel.buttonTint} onClick={() => openEditPlugin(p)}>
+              <GlassButton size="sm" onClick={() => openEditPlugin(p)}>
                 编辑
               </GlassButton>
               <GlassButton
@@ -545,9 +536,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                 <GlassInput
                   size="md"
                   className="w-full"
-                  tint={feel.inputTint}
-                  blur={feel.inputBlur}
-                  optics={feel.optics}
                   aria-label="插件名称"
                   placeholder="例如：天气助手"
                   value={draft.name}
@@ -558,9 +546,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                 <GlassInput
                   size="md"
                   className="w-full"
-                  tint={feel.inputTint}
-                  blur={feel.inputBlur}
-                  optics={feel.optics}
                   aria-label="插件 ID"
                   spellCheck={false}
                   disabled={!draft.isNew}
@@ -572,9 +557,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                 <GlassInput
                   size="md"
                   className="w-full"
-                  tint={feel.inputTint}
-                  blur={feel.inputBlur}
-                  optics={feel.optics}
                   aria-label="插件简介"
                   placeholder="一句话说明这个插件做什么"
                   value={draft.description}
@@ -599,7 +581,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               <Checkbox
                 size="sm"
                 color={ACCENT_COLOR}
-                swell={feel.checkboxSwell}
                 label="同时注册自定义工具（终端命令）"
                 description="模型会像调用内置工具一样调用它；需要「终端命令」权限，在确认模式下每次调用都会请求你授权。"
                 checked={draft.hasTool}
@@ -614,9 +595,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                     <GlassInput
                       size="md"
                       className="w-full"
-                      tint={feel.inputTint}
-                      blur={feel.inputBlur}
-                      optics={feel.optics}
                       aria-label="工具名"
                       spellCheck={false}
                       placeholder="my_tool"
@@ -628,9 +606,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                     <GlassInput
                       size="md"
                       className="w-full"
-                      tint={feel.inputTint}
-                      blur={feel.inputBlur}
-                      optics={feel.optics}
                       aria-label="工具显示名"
                       placeholder="我的工具"
                       value={draft.toolLabel}
@@ -641,9 +616,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                     <GlassInput
                       size="md"
                       className="w-full"
-                      tint={feel.inputTint}
-                      blur={feel.inputBlur}
-                      optics={feel.optics}
                       aria-label="工具说明"
                       placeholder="例如：把输入文本转换为大写并返回结果"
                       value={draft.toolDesc}
@@ -654,9 +626,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
                     <GlassInput
                       size="md"
                       className="w-full"
-                      tint={feel.inputTint}
-                      blur={feel.inputBlur}
-                      optics={feel.optics}
                       aria-label="命令超时"
                       inputMode="numeric"
                       value={draft.toolTimeout}
@@ -705,7 +674,6 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               </GlassButton>
               <GlassButton
                 size="md"
-                tint={feel.buttonTint}
                 disabled={savingPlugin || draftClosing}
                 onClick={() => {
                   closeDraft()

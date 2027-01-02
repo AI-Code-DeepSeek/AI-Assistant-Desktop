@@ -7,7 +7,6 @@ import {
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
-  GlassCard,
   GlassTabs,
 } from '@/components/liquid-glass'
 import {
@@ -393,9 +392,6 @@ export function SettingsDialog({
       <GlassDialogContent
         dim={feel.surface === 'frosted' ? 0 : undefined}
         className="w-[min(54rem,calc(100%-2rem))]"
-        tint={feel.dialogTint}
-        blur={feel.dialogBlur}
-        optics={feel.paneOptics}
       >
         <GlassDialogTitle>模型与设置</GlassDialogTitle>
 
@@ -435,7 +431,6 @@ export function SettingsDialog({
               providers={state.providers || []}
               activeProviderId={state.active?.active_provider_id}
               activeModel={state.active?.active_model}
-              feel={feel}
               testingId={testingId}
               onAddProvider={() => {
                 setEditing('new')
@@ -568,9 +563,7 @@ export function SettingsDialog({
                         description={row.desc}
                         checked={!!perms[row.key]}
                         onChange={(checked) => onPermissionChange(row.key, checked)}
-                        refraction={feel.switchRefraction}
-                        lensScale={feel.switchLensScale}
-                        knobBounce={feel.switchKnobBounce}
+
                       />
                     ))}
                   </div>
@@ -598,9 +591,7 @@ export function SettingsDialog({
                       description="把截图作为图片发给模型（需多模态模型）"
                       checked={!!state.settings.vision}
                       onChange={(value) => onVisionChange(value)}
-                      refraction={feel.switchRefraction}
-                      lensScale={feel.switchLensScale}
-                      knobBounce={feel.switchKnobBounce}
+
                     />
                   </div>
                 </section>
@@ -679,7 +670,6 @@ export function SettingsDialog({
                         />
                         <GlassButton
                           size="md"
-                          tint={feel.buttonTint}
                           disabled={bgUploading}
                           onClick={() => {
                             if (!bgUploading) bgInputRef.current?.click()
@@ -689,7 +679,6 @@ export function SettingsDialog({
                         </GlassButton>
                         <GlassButton
                           size="md"
-                          tint={feel.buttonTint}
                           disabled={bgUploading || bg.kind === 'none'}
                           onClick={() => void clearBackground()}
                         >
@@ -740,7 +729,6 @@ export function SettingsDialog({
                         color={ACCENT_COLOR}
                         size="md"
                         theme="dark"
-                        {...feel.slider}
                       />
                     </div>
                     <div className="-mt-1 flex items-center justify-between px-1 text-[11.5px] text-[#8fa1b7]">
@@ -749,27 +737,20 @@ export function SettingsDialog({
                     </div>
                   </div>
                   <p className="mt-1 text-[12px] leading-normal text-[#8492a5]">
-                    最左是纯毛玻璃：完全透明的形状加上 15px 模糊，不会有色散或形变；最右是液态玻璃，折射和色散最强，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
+                    最左是纯毛玻璃：完全透明的形状加上 15px 模糊，不会有色散或形变；液态玻璃一侧使用 Liquid Glass UI 原版液态玻璃与默认光学，松手即保存。程序运行卡顿时会自动切到毛玻璃，你可以随时调回来。
                   </p>
                   {glassAutoFallback && (
-                    <GlassCard
-                      surface="liquid"
-                      live
-                      tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
-                      blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}
-                      optics={feel.optics}
-                      className="relative mt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3"
-                    >
+                    <div className="relative mt-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0a0f16]/45 px-4 py-3">
                       <div>
                         <div className="text-[12.5px] font-medium text-[#f2f6fb]">已因运行卡顿自动切换到毛玻璃</div>
                         <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#a7b5c7]">
                           你可以点右侧按钮恢复之前的设置，也可以直接把滑块往右拖。
                         </p>
                       </div>
-                      <GlassButton size="md" tint={feel.buttonTint} onClick={onRestoreGlassTouch}>
+                      <GlassButton size="md" onClick={onRestoreGlassTouch}>
                         调回来
                       </GlassButton>
-                    </GlassCard>
+                    </div>
                   )}
                 </section>
               </div>
@@ -781,7 +762,6 @@ export function SettingsDialog({
               settings={state.settings}
               toolLabels={state.tool_labels}
               refreshState={refreshState}
-              feel={feel}
             />
           )}
 
@@ -790,7 +770,6 @@ export function SettingsDialog({
               plugins={state.plugins || []}
               refreshState={refreshState}
               onAskConfirm={onAskConfirm}
-              feel={feel}
             />
           )}
 
@@ -808,9 +787,6 @@ export function SettingsDialog({
                   description="让模型完成任务的速度更快，质量更高，但 token 开销相应也更高。适合复杂任务时开启。"
                   checked={ultra}
                   onChange={setUltra}
-                  refraction={feel.switchRefraction}
-                  lensScale={feel.switchLensScale}
-                  knobBounce={feel.switchKnobBounce}
                 />
                 <p className="mt-3 border-t border-white/8 pt-2.5 text-[11.5px] leading-normal text-[#7f8da0]">
                   开启后仅把 Ultra 模式提示词作为纯文本注入系统上下文，不会把任何图片发给模型；点击下方「保存高级设置」后生效。
@@ -823,9 +799,6 @@ export function SettingsDialog({
                   <GlassInput
                     size="md"
                     className="w-full"
-                    tint={feel.inputTint}
-                    blur={feel.inputBlur}
-                    optics={feel.optics}
                     aria-label="最大步数"
                     inputMode="numeric"
                     value={maxSteps}
@@ -837,9 +810,6 @@ export function SettingsDialog({
                   <GlassInput
                     size="md"
                     className="w-full"
-                    tint={feel.inputTint}
-                    blur={feel.inputBlur}
-                    optics={feel.optics}
                     aria-label="上下文窗口 tokens"
                     inputMode="numeric"
                     placeholder="128000"
@@ -852,9 +822,6 @@ export function SettingsDialog({
                   <GlassInput
                     size="md"
                     className="w-full"
-                    tint={feel.inputTint}
-                    blur={feel.inputBlur}
-                    optics={feel.optics}
                     aria-label="截图最长边"
                     inputMode="numeric"
                     value={shotSide}
@@ -866,9 +833,6 @@ export function SettingsDialog({
                   <GlassInput
                     size="md"
                     className="w-full"
-                    tint={feel.inputTint}
-                    blur={feel.inputBlur}
-                    optics={feel.optics}
                     aria-label="工作目录"
                     placeholder="例如 D:\AI-Assistant-Workspace"
                     spellCheck={false}
@@ -882,7 +846,6 @@ export function SettingsDialog({
                 <Checkbox
                   size="md"
                   color={ACCENT_COLOR}
-                  swell={feel.checkboxSwell}
                   label="遵循系统代理（HTTP_PROXY / HTTPS_PROXY）"
                   checked={sysProxy}
                   onChange={setSysProxy}
@@ -890,7 +853,6 @@ export function SettingsDialog({
                 <Checkbox
                   size="md"
                   color={ACCENT_COLOR}
-                  swell={feel.checkboxSwell}
                   label="跳过 TLS 证书校验（不安全，仅用于自签本地服务）"
                   checked={insecureTls}
                   onChange={setInsecureTls}
@@ -956,7 +918,6 @@ export function SettingsDialog({
               <div className="flex flex-wrap items-center gap-2">
                 <GlassButton
                   size="md"
-                  tint={feel.buttonTint}
                   icon={<HugeiconsIcon icon={Folder01Icon} />}
                   iconPosition="start"
                   onClick={() => void openDataDir()}

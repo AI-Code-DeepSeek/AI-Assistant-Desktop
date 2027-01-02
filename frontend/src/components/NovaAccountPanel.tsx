@@ -6,7 +6,6 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { api } from '@/lib/api'
 import { ACCENT_TINT } from '@/lib/data'
-import { buildGlassFeel } from '@/lib/glass-feel'
 import type { NovaAccount, StatePayload } from '@/types'
 
 type Props = {
@@ -41,7 +40,6 @@ function Notice({ kind, children }: { kind: 'error' | 'info' | 'warn' | 'ok'; ch
 }
 
 export function NovaAccountPanel({ account, state, refreshState, onLogout }: Props) {
-  const feel = buildGlassFeel(state.settings.glass_touch)
   const [username, setUsername] = useState(account.username || '')
   const [email, setEmail] = useState(account.email || '')
   const [phone, setPhone] = useState(account.phone || '')
@@ -83,9 +81,6 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
   const inputProps = {
     size: 'md' as const,
     className: 'w-full',
-    tint: feel.inputTint,
-    blur: feel.inputBlur,
-    optics: feel.optics,
     spellCheck: false,
     autoComplete: 'off',
   }
@@ -222,7 +217,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
               与系统账号绑定
             </span>
           </div>
-          <GlassButton size="md" tint={feel.buttonTint} disabled={pwBusy || profileBusy} onClick={() => void onLogout()}>
+          <GlassButton size="md" disabled={pwBusy || profileBusy} onClick={() => void onLogout()}>
             锁定并退出
           </GlassButton>
         </div>
@@ -342,7 +337,7 @@ export function NovaAccountPanel({ account, state, refreshState, onLogout }: Pro
       <section className="rounded-2xl border border-white/10 bg-[#0a0f16]/45 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-[14px] font-semibold text-[#eef2f7]">修改 AI Assistant 密码</div>
-          <GlassButton size="md" tint={feel.buttonTint} onClick={openPasswordSection}>
+          <GlassButton size="md" onClick={openPasswordSection}>
             {pwOpen ? '收起改密' : '修改密码'}
           </GlassButton>
         </div>

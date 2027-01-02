@@ -6,7 +6,6 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { BrandMark } from '@/components/BrandMark'
 import { api } from '@/lib/api'
 import { ACCENT_TINT } from '@/lib/data'
-import { buildGlassFeel } from '@/lib/glass-feel'
 import type { AuthStatus } from '@/types'
 
 type Props = {
@@ -41,7 +40,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 export function AuthScreen({ status, onAuthed }: Props) {
-  const feel = buildGlassFeel(60)
   const [mode, setMode] = useState<Mode>(status.setup_required ? 'setup' : 'login')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -92,9 +90,6 @@ export function AuthScreen({ status, onAuthed }: Props) {
     return {
       size: 'lg' as const,
       className: 'w-full',
-      tint: feel.inputTint,
-      blur: feel.inputBlur,
-      optics: feel.optics,
       spellCheck: false,
       autoComplete: 'off',
     }

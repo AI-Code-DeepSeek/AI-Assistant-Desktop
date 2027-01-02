@@ -7,14 +7,12 @@ import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { api } from '@/lib/api'
 import { ACCENT_TINT } from '@/lib/data'
 import { openRechargePage, rechargeUrlFor } from '@/lib/recharge'
-import type { GlassFeel } from '@/lib/glass-feel'
 import type { AccountBalance, Provider } from '@/types'
 
 type Props = {
   providers: Provider[]
   activeProviderId?: string | null
   activeModel?: string | null
-  feel: GlassFeel
   testingId: string | null
   onAddProvider: () => void
   onEditProvider: (p: Provider) => void
@@ -34,7 +32,6 @@ export function ApiKeyPanel({
   providers,
   activeProviderId,
   activeModel,
-  feel,
   testingId,
   onAddProvider,
   onEditProvider,
@@ -92,10 +89,6 @@ export function ApiKeyPanel({
     ? new Date(data.fetched_at * 1000).toLocaleTimeString('zh-CN', { hour12: false })
     : ''
 
-  // 卡片沿用 Liquid Glass 触感滑块的档位：比弹窗更清透、模糊更轻，让背景色散与折射看得见。
-  const cardTint = Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))
-  const cardBlur = Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))
-
   return (
     <div className="relative flex flex-col gap-3.5">
       <div aria-hidden className="nova-apikey-decor">
@@ -111,11 +104,8 @@ export function ApiKeyPanel({
 
       {providers.length === 0 ? (
         <GlassCard
-          surface="liquid"
+          surface="clear"
           live
-          tint={cardTint}
-          blur={cardBlur}
-          optics={feel.optics}
           className="relative z-10 flex flex-col items-center gap-3 rounded-2xl px-4 py-8 text-center"
         >
           <div className="text-[13px] text-[#c7d3e0]">还没有接入 API Key。</div>
@@ -168,11 +158,8 @@ export function ApiKeyPanel({
               return (
                 <GlassCard
                   key={p.id}
-                  surface="liquid"
+                  surface="clear"
                   live
-                  tint={cardTint}
-                  blur={cardBlur}
-                  optics={feel.optics}
                   className={`nova-provider-card relative rounded-2xl px-3.5 py-3 ${
                     isActive ? 'ring-1 ring-[#8cc4ec]/35' : ''
                   }`}
@@ -209,12 +196,11 @@ export function ApiKeyPanel({
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <GlassButton size="sm" tint={feel.buttonTint} onClick={() => onEditProvider(p)}>
+                    <GlassButton size="sm" onClick={() => onEditProvider(p)}>
                       编辑 API Key
                     </GlassButton>
                     <GlassButton
                       size="sm"
-                      tint={feel.buttonTint}
                       disabled={!!testingId}
                       onClick={() => onTestProvider(p)}
                     >
@@ -222,7 +208,6 @@ export function ApiKeyPanel({
                     </GlassButton>
                     <GlassButton
                       size="sm"
-                      tint={feel.buttonTint}
                       disabled={isSelected}
                       onClick={() => setSelectedId(p.id)}
                     >
@@ -246,11 +231,8 @@ export function ApiKeyPanel({
 
           {selected && (
             <GlassCard
-              surface="liquid"
+              surface="clear"
               live
-              tint={cardTint}
-              blur={cardBlur}
-              optics={feel.optics}
               className="relative z-10 rounded-2xl p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -278,7 +260,6 @@ export function ApiKeyPanel({
                   )}
                   <GlassButton
                     size="sm"
-                    tint={feel.buttonTint}
                     disabled={balance.loading}
                     onClick={() => void loadBalance(selected.id)}
                   >

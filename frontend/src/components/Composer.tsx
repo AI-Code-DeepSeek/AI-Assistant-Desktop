@@ -5,7 +5,6 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowUp01Icon, Attachment01Icon, SquareStopIcon } from '@hugeicons/core-free-icons'
 import { GlassButton } from '@/components/liquid-glass'
 import { ACCENT_TINT } from '@/lib/data'
-import { useGlassFeel } from '@/lib/glass-feel'
 import type { Attachment } from '@/types'
 
 const WARM_PLACEHOLDERS = [
@@ -67,7 +66,6 @@ export function Composer({
   textareaRef,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const feel = useGlassFeel()
   const [warmPlaceholder] = useState(pickWarmPlaceholder)
 
   useLayoutEffect(() => {
@@ -115,7 +113,6 @@ export function Composer({
         <div className="flex items-end gap-2">
           <GlassButton
             size="md"
-            tint={feel.buttonTint}
             className="w-10 !px-0"
             icon={<HugeiconsIcon icon={Attachment01Icon} />}
             aria-label="添加附件"
@@ -152,7 +149,6 @@ export function Composer({
           {running ? (
             <GlassButton
               size="md"
-              tint={feel.buttonTint}
               className="nova-send-busy w-10 !px-0"
               icon={<HugeiconsIcon icon={SquareStopIcon} />}
               aria-label="停止生成"

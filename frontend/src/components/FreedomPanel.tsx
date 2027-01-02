@@ -6,7 +6,6 @@ import { toast } from '@/components/liquid-glass/glass-toast'
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
 import { api } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT } from '@/lib/data'
-import type { GlassFeel } from '@/lib/glass-feel'
 import type { Settings, StatePayload, ToolLabel } from '@/types'
 
 const TEXTAREA_CLASS =
@@ -29,10 +28,9 @@ type Props = {
   settings: Settings
   toolLabels?: Record<string, ToolLabel>
   refreshState: (silent?: boolean) => Promise<StatePayload | null>
-  feel: GlassFeel
 }
 
-export function FreedomPanel({ settings, toolLabels, refreshState, feel }: Props) {
+export function FreedomPanel({ settings, toolLabels, refreshState }: Props) {
   const [customPrompt, setCustomPrompt] = useState(settings.custom_prompt || '')
   const [disabledTools, setDisabledTools] = useState<string[]>(
     Array.isArray(settings.disabled_tools) ? [...settings.disabled_tools] : [],
@@ -127,7 +125,6 @@ export function FreedomPanel({ settings, toolLabels, refreshState, feel }: Props
             </span>
             <GlassButton
               size="sm"
-              tint={feel.buttonTint}
               disabled={disabledTools.length === 0}
               onClick={() => {
                 setDisabledTools([])
@@ -136,7 +133,7 @@ export function FreedomPanel({ settings, toolLabels, refreshState, feel }: Props
             >
               全部启用
             </GlassButton>
-            <GlassButton size="sm" tint={feel.buttonTint} onClick={keepBasicTools}>
+            <GlassButton size="sm" onClick={keepBasicTools}>
               仅保留基础工具
             </GlassButton>
           </div>
@@ -148,7 +145,6 @@ export function FreedomPanel({ settings, toolLabels, refreshState, feel }: Props
                 <Checkbox
                   size="sm"
                   color={ACCENT_COLOR}
-                  swell={feel.checkboxSwell}
                   label={info?.label || name}
                   description={`${name} · ${CATEGORY_NAMES[info?.category || ''] || '工具'}`}
                   checked={!disabledTools.includes(name)}

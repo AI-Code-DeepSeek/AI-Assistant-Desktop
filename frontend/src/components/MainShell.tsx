@@ -8,7 +8,6 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { Composer } from '@/components/Composer'
 import { MessageList } from '@/components/MessageList'
 import { Sidebar } from '@/components/Sidebar'
-import { useGlassFeel } from '@/lib/glass-feel'
 import type {
   Attachment,
   ChatRecord,
@@ -52,7 +51,6 @@ type Props = {
 }
 
 export function MainShell(props: Props) {
-  const feel = useGlassFeel()
   const {
     state,
     currentId,
@@ -139,7 +137,6 @@ export function MainShell(props: Props) {
         <header className="flex h-[68px] shrink-0 items-center gap-2.5 border-b border-white/8 px-3.5 sm:px-5">
           <GlassButton
             size="lg"
-            tint={feel.buttonTint}
             className="nova-menu-btn w-12 !px-0"
             icon={<HugeiconsIcon icon={Menu01Icon} />}
             aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}

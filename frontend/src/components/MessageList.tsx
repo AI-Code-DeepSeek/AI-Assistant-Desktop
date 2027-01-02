@@ -7,7 +7,6 @@ import { BrandMark } from '@/components/BrandMark'
 import { ACCENT_TINT, FALLBACK_LABELS, HERO_CHIPS, STATUS_TEXT, TOOL_GLYPH } from '@/lib/data'
 import { md, summarizeArgs } from '@/lib/markdown'
 import { fmtTime } from '@/lib/api'
-import { useGlassFeel } from '@/lib/glass-feel'
 import type { ChatRecord, Draft, Message, Runtime, ToolLabel } from '@/types'
 
 type Props = {
@@ -108,7 +107,6 @@ function ToolCard({
   const toolName = m.name || ''
   const isComputer = toolName === 'computer'
   const running = st === 'running'
-  const feel = useGlassFeel()
   const summary = summarizeArgs(toolName, m.args) || ''
   const [busy, setBusy] = useState(false)
   const preview = toolName === 'shell' ? String((m.args || {}).command || '') : JSON.stringify(m.args || {}, null, 1)
@@ -173,7 +171,7 @@ function ToolCard({
             {String(preview).slice(0, 1200)}
           </pre>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <GlassButton size="md" tint={feel.buttonTint} disabled={busy} onClick={() => void decide(false)}>
+            <GlassButton size="md" disabled={busy} onClick={() => void decide(false)}>
               拒绝
             </GlassButton>
             <GlassButton

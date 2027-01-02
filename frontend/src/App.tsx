@@ -20,7 +20,7 @@ import { Onboarding } from '@/components/Onboarding'
 import { SettingsDialog } from '@/components/SettingsDialog'
 import { ShutdownScreen } from '@/components/ShutdownScreen'
 import { ApiError, api, readFileAsDataURL } from '@/lib/api'
-import { buildGlassFeel, clampTouch, GlassFeelProvider, glassFeelName } from '@/lib/glass-feel'
+import { buildGlassFeel, clampTouch, glassFeelName } from '@/lib/glass-feel'
 import type {
   Attachment,
   AuthStatus,
@@ -992,7 +992,6 @@ export default function App() {
           : 'main'
   return (
     <GlassSurfaceProvider surface="liquid">
-      <GlassFeelProvider value={state?.settings?.glass_touch ?? 60}>
       <Backdrop background={state?.settings?.background} />
 
       <div key={pageKey} className="nova-page-swap relative h-full w-full">
@@ -1097,12 +1096,7 @@ export default function App() {
             }
           }}
         >
-          <GlassDialogContent
-            dim={feel.surface === 'frosted' ? 0 : undefined}
-            tint={feel.dialogTint}
-            blur={feel.dialogBlur}
-            optics={feel.paneOptics}
-          >
+          <GlassDialogContent dim={feel.surface === 'frosted' ? 0 : undefined}>
             <GlassDialogTitle>{confirmState?.title || ''}</GlassDialogTitle>
             {confirmState?.description && (
               <GlassDialogDescription>{confirmState.description}</GlassDialogDescription>
@@ -1125,11 +1119,7 @@ export default function App() {
         title="通知"
         aria-label="通知"
         labels={{ less: '收起', clear: '清空' }}
-        tint={feel.toastTint}
-        blur={feel.toastBlur}
-        optics={feel.paneOptics}
       />
-      </GlassFeelProvider>
     </GlassSurfaceProvider>
   )
 }

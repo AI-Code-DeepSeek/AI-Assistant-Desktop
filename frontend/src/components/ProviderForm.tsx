@@ -12,7 +12,6 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
 import { api } from '@/lib/api'
 import { ACCENT_COLOR, ACCENT_TINT, SWEEP_COLORS, TEMPLATES } from '@/lib/data'
-import { useGlassFeel } from '@/lib/glass-feel'
 import type { Provider, ProviderType, StatePayload } from '@/types'
 
 type MsgKind = '' | 'ok' | 'err'
@@ -32,7 +31,6 @@ const MSG_COLOR: Record<MsgKind, string> = {
 }
 
 export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
-  const feel = useGlassFeel()
   const isEdit = !!existing
   const [type, setType] = useState<ProviderType>(existing?.type || 'openai')
   const [name, setName] = useState(existing?.name || '')
@@ -303,9 +301,6 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
           <GlassInput
             size="lg"
             className="w-full"
-            tint={feel.inputTint}
-            blur={feel.inputBlur}
-            optics={feel.optics}
             aria-label="名称"
             placeholder="例如 DeepSeek / 我的 OpenRouter"
             autoComplete="off"
@@ -318,9 +313,6 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
           <GlassInput
             size="lg"
             className="w-full"
-            tint={feel.inputTint}
-            blur={feel.inputBlur}
-            optics={feel.optics}
             aria-label="Base URL"
             placeholder="https://api.deepseek.com/v1"
             spellCheck={false}
@@ -377,7 +369,6 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
                   label={m}
                   size="sm"
                   color={ACCENT_COLOR}
-                  swell={feel.checkboxSwell}
                   checked={selected.has(m)}
                   onChange={(checked) => toggleModel(m, checked)}
                 />
@@ -388,9 +379,6 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
             <GlassInput
               size="md"
               className="min-w-0 w-full flex-1"
-              tint={feel.inputTint}
-              blur={feel.inputBlur}
-              optics={feel.optics}
               aria-label="手动添加模型名"
               placeholder="手动添加模型名，如 deepseek-chat"
               spellCheck={false}
@@ -405,7 +393,7 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
                 }
               }}
             />
-            <GlassButton size="md" tint={feel.buttonTint} onClick={addManualModel}>
+            <GlassButton size="md" onClick={addManualModel}>
               添加
             </GlassButton>
           </div>
@@ -414,13 +402,12 @@ export function ProviderForm({ mode, existing, onSaved, onCancel }: Props) {
 
       <div className="flex flex-wrap items-center gap-2">
         {onCancel && (
-          <GlassButton size="lg" tint={feel.buttonTint} onClick={onCancel}>
+          <GlassButton size="lg" onClick={onCancel}>
             取消
           </GlassButton>
         )}
         <GlassButton
           size="lg"
-          tint={feel.buttonTint}
           disabled={testing}
           onClick={() => {
             void doTest()

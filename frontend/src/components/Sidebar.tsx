@@ -7,7 +7,6 @@ import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { BrandMark } from '@/components/BrandMark'
 import { timeAgo } from '@/lib/api'
 import { ACCENT_TINT } from '@/lib/data'
-import { useGlassFeel } from '@/lib/glass-feel'
 import type { ChatSummary } from '@/types'
 
 type Props = {
@@ -43,7 +42,6 @@ export function Sidebar({
   version,
   port,
 }: Props) {
-  const feel = useGlassFeel()
   const q = search.trim().toLowerCase()
   const visible = chats.filter((c) => !q || (c.title || '').toLowerCase().includes(q))
 
@@ -77,7 +75,6 @@ export function Sidebar({
             </div>
             <GlassButton
               size="sm"
-              tint={feel.buttonTint}
               className="w-8 !px-0"
               icon={<HugeiconsIcon icon={Cancel01Icon} />}
               aria-label="收起侧栏"
@@ -99,9 +96,6 @@ export function Sidebar({
             <GlassInput
               size="lg"
               className="w-full"
-              tint={feel.inputTint}
-              blur={feel.inputBlur}
-              optics={feel.optics}
               start={<HugeiconsIcon icon={Search01Icon} />}
               placeholder="搜索任务"
               aria-label="搜索任务"
@@ -170,7 +164,6 @@ export function Sidebar({
           <div className="mt-auto border-t border-white/10 px-3.5 pt-3 pb-3.5">
             <GlassButton
               size="lg"
-              tint={feel.buttonTint}
               className="w-full justify-start"
               icon={<HugeiconsIcon icon={Settings02Icon} />}
               iconPosition="start"
