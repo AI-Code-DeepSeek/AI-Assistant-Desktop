@@ -83,6 +83,7 @@ def _normalize_loaded(data: dict, pid: str) -> dict:
                 "command": command,
                 "parameters": params,
                 "timeout": timeout,
+                "stdin_json": bool(raw_tool.get("stdin_json", False)),
             }
     return {
         "id": pid,
@@ -233,6 +234,7 @@ def _validate_tool(raw: Any, pid: str) -> dict | None:
         "command": command,
         "parameters": params,
         "timeout": timeout,
+        "stdin_json": bool(raw.get("stdin_json", False)),
     }
 
 
@@ -382,7 +384,13 @@ def _make_handler(pid: str):
         if missing:
             return ToolResult("错误：缺少必填参数：" + "、".join(str(x) for x in missing), is_error=True)
         command = render_command(str(tool.get("command") or ""), params, args)
-        res = run_shell({"command": command, "timeout": tool.get("timeout") or 30}, ctx)
+        shell_args: dict[str, Any] = {"command": command, "timeout": tool.get("timeout") or 30}
+        if tool.get("stdin_json"):
+            try:
+                shell_args["stdin"] = json.dumps(args, ensure_ascii=False)
+            except Exception as e:
+                return ToolResult(f"错误：工具参数无法序列化为 JSON：{e}", is_error=True)
+        res = run_shell(shell_args, ctx)
         prefix = f"[插件「{plugin['name']}」· 工具 {tool['name']}]\n"
         return ToolResult(prefix + (res.text or "（无输出）"), image=res.image, is_error=res.is_error)
 

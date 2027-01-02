@@ -128,15 +128,68 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
   const [pluginErr, setPluginErr] = useState('')
   const [savingPlugin, setSavingPlugin] = useState(false)
   const [busyId, setBusyId] = useState('')
+  const [installOpen, setInstallOpen] = useState(false)
+  const [installSpec, setInstallSpec] = useState('')
+  const [installErr, setInstallErr] = useState('')
+  const [installing, setInstalling] = useState(false)
 
   function openNewPlugin() {
     setPluginErr('')
+    setInstallOpen(false)
+    setInstallErr('')
     setDraft(newDraft())
   }
 
   function openEditPlugin(p: Plugin) {
     setPluginErr('')
+    setInstallOpen(false)
+    setInstallErr('')
     setDraft(draftFromPlugin(p))
+  }
+
+  function openAddPlugin() {
+    setDraft(null)
+    setPluginErr('')
+    setInstallErr('')
+    setInstallOpen(true)
+  }
+
+  function closeAddPlugin() {
+    if (installing) return
+    setInstallOpen(false)
+    setInstallErr('')
+  }
+
+  async function submitAddPlugin() {
+    const spec = installSpec.trim()
+    if (!spec) {
+      setInstallErr('请输入插件地址、插件名称，或 @作者/作品@版本号')
+      return
+    }
+    if (installing) return
+    setInstalling(true)
+    setInstallErr('')
+    try {
+      const res: any = await api('/api/plugins/install', { method: 'POST', body: { spec } })
+      const installed: Plugin[] = Array.isArray(res?.installed) ? res.installed : res?.plugin ? [res.plugin] : []
+      const warnings: string[] = Array.isArray(res?.warnings) ? res.warnings : []
+      await refreshState(true)
+      setInstallOpen(false)
+      setInstallSpec('')
+      const first = installed[0]
+      const title = installed.length > 1
+        ? `已添加 ${installed.length} 个插件`
+        : first ? `插件「${first.name}」已添加` : '插件已添加'
+      if (warnings.length) {
+        toast(title, { description: warnings.join('；') })
+      } else {
+        toast.success(title)
+      }
+    } catch (e: any) {
+      setInstallErr(e?.message || '添加插件失败')
+    } finally {
+      setInstalling(false)
+    }
   }
 
   function updateDraft(patch: Partial<PluginDraft>) {
@@ -264,21 +317,90 @@ export function PluginsPanel({ plugins, refreshState, onAskConfirm, feel }: Prop
               可以只写一段提示词，也可以顺便注册一个本地工具；也可以直接把 JSON 文件放进 data/plugins，AI Assistant 无需重启就会读取。
             </p>
           </div>
-          <GlassButton
-            size="sm"
-            material="tinted"
-            className={ACCENT_TINT}
-            icon={<HugeiconsIcon icon={PlusSignIcon} />}
-            iconPosition="start"
-            onClick={openNewPlugin}
-          >
-            新建插件
-          </GlassButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <GlassButton
+              size="sm"
+              tint={feel.buttonTint}
+              onClick={openAddPlugin}
+            >
+              添加插件
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className={ACCENT_TINT}
+              icon={<HugeiconsIcon icon={PlusSignIcon} />}
+              iconPosition="start"
+              onClick={openNewPlugin}
+            >
+              新建插件
+            </GlassButton>
+          </div>
         </div>
 
-        {plugins.length === 0 && !draft && (
+        {plugins.length === 0 && !draft && !installOpen && (
           <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0f16]/25 px-4 py-5 text-center text-[12.5px] leading-relaxed text-[#8492a5]">
-            还没有插件。点击右上角「新建插件」，可以只写一段提示词，也可以顺便注册一个本地工具。
+            还没有插件。点击右上角「添加插件」输入插件地址或名称，或点「新建插件」自己写一段提示词 / 注册一个本地工具。
+          </div>
+        )}
+
+        {installOpen && (
+          <div className="nova-editor-enter flex flex-col gap-3 rounded-xl border border-[#5b9bd5]/30 bg-[#0c131c]/60 p-3.5">
+            <div className="text-[13px] font-medium text-[#e7eef7]">添加插件</div>
+            {installErr && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#7a3a3a]/60 bg-[#3a1f1f]/45 px-3 py-2 text-[12px] leading-relaxed text-[#f0b6b6]"
+              >
+                {installErr}
+              </div>
+            )}
+            <Field label="插件地址、插件名称或 @作者/作品@版本号">
+              <GlassInput
+                size="md"
+                className="w-full"
+                tint={feel.inputTint}
+                blur={feel.inputBlur}
+                optics={feel.optics}
+                aria-label="插件地址"
+                spellCheck={false}
+                placeholder="例如：插件名、@作者/作品@版本号，或 https:// 插件地址"
+                value={installSpec}
+                onValueChange={(v) => {
+                  setInstallErr('')
+                  setInstallSpec(String(v ?? ''))
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void submitAddPlugin()
+                  }
+                }}
+              />
+            </Field>
+            <p className="text-[11.5px] leading-relaxed text-[#7f8da0]">
+              可以直接输入插件名称，或 <span className="font-mono text-[#cbd6e3]">@作者/作品@版本号</span>（不写版本号时自动取最新版）；
+              也支持网页链接、GitHub 仓库地址，以及本机目录或压缩包。添加后立即生效。
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <GlassButton
+                size="md"
+                material="tinted"
+                className={ACCENT_TINT}
+                disabled={installing}
+                onClick={() => void submitAddPlugin()}
+              >
+                {installing ? '添加中…' : '添加'}
+              </GlassButton>
+              <GlassButton
+                size="md"
+                tint={feel.buttonTint}
+                disabled={installing}
+                onClick={closeAddPlugin}
+              >
+                取消
+              </GlassButton>
+            </div>
           </div>
         )}
 

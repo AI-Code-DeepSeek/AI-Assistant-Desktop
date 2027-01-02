@@ -122,6 +122,8 @@ def run_shell(args: dict, ctx: ToolContext) -> ToolResult:
     except Exception:
         timeout = 60.0
     timeout = max(1.0, min(600.0, timeout))
+    stdin_text = args.get("stdin")
+    stdin_bytes = stdin_text.encode("utf-8") if isinstance(stdin_text, str) and stdin_text else None
 
     TMP_DIR.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -152,10 +154,10 @@ def run_shell(args: dict, ctx: ToolContext) -> ToolResult:
     try:
         proc = subprocess.Popen(
             cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            stdin=subprocess.DEVNULL, env=env, **popen_kwargs,
+            stdin=subprocess.PIPE if stdin_bytes is not None else subprocess.DEVNULL, env=env, **popen_kwargs,
         )
         try:
-            out_b, err_b = proc.communicate(timeout=timeout)
+            out_b, err_b = proc.communicate(input=stdin_bytes, timeout=timeout)
         except subprocess.TimeoutExpired:
             timed_out = True
             _kill_tree(proc, posix_session)

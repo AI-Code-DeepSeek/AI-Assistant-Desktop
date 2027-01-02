@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__, auth, github_star, llm, plugins, safety
+from . import __version__, auth, github_star, llm, plugin_install, plugins, safety
 from .errors import ProviderError
 from .paths import BACKGROUND_DIR, DATA_DIR, SCREENSHOTS_DIR, UPLOADS_DIR, WEB_DIR
 from .tools import TOOL_SPECS, summarize_tool_call
@@ -857,6 +857,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/github/star":
             self._read_json()
             self._send_json(github_star.star_repo(store.get_settings()))
+            return
+
+        if path == "/api/plugins/install":
+            body = self._read_json()
+            spec = body.get("spec") or body.get("address") or body.get("url") or ""
+            self._send_json({"ok": True, **plugin_install.install_plugin(spec)})
             return
 
         if path == "/api/plugins":
