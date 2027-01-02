@@ -198,6 +198,8 @@ export function SettingsDialog({
   function queueTouch(v: number) {
     const tr = touchRef.current
     tr.pending = v
+    // 拖动中立即更新受控数值：毛玻璃模式下自绘滑块与文案要跟手，但暂不触发全局整页重绘。
+    setTouch(v)
     if (tr.timer) window.clearTimeout(tr.timer)
     tr.timer = window.setTimeout(() => {
       tr.timer = 0
@@ -748,7 +750,7 @@ export function SettingsDialog({
                   </p>
                   {glassAutoFallback && (
                     <GlassCard
-                      surface={feel.surface}
+                      surface="liquid"
                       live
                       tint={Math.max(0.34, Math.min(0.58, feel.dialogTint - 0.22))}
                       blur={Math.max(2.5, Math.min(8, feel.dialogBlur - 4.5))}

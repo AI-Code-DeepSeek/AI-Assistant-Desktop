@@ -982,7 +982,7 @@ export default function App() {
     }
   }, [feel.surface])
   return (
-    <GlassSurfaceProvider surface={feel.surface}>
+    <GlassSurfaceProvider surface="liquid">
       <GlassFeelProvider value={state?.settings?.glass_touch ?? 60}>
       <Backdrop background={state?.settings?.background} />
 

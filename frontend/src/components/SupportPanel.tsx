@@ -387,7 +387,7 @@ export function SupportPanel({ feel }: Props) {
 
       <div className="relative z-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <GlassCard
-          surface={feel.surface}
+          surface="liquid"
           live
           tint={cardTint}
           blur={cardBlur}
@@ -428,7 +428,7 @@ export function SupportPanel({ feel }: Props) {
         </GlassCard>
 
         <GlassCard
-          surface={feel.surface}
+          surface="liquid"
           live
           tint={cardTint}
           blur={cardBlur}
@@ -466,7 +466,7 @@ export function SupportPanel({ feel }: Props) {
             <div>
               <div className="text-[11.5px] text-[#8fa1b7]">付款方式</div>
               <GlassCard
-                surface={feel.surface}
+                surface="liquid"
                 live
                 tint={cardTint}
                 blur={cardBlur}
@@ -522,7 +522,7 @@ export function SupportPanel({ feel }: Props) {
             </div>
 
             <GlassCard
-              surface={feel.surface}
+              surface="liquid"
               live
               tint={cardTint}
               blur={cardBlur}
@@ -563,7 +563,7 @@ export function SupportPanel({ feel }: Props) {
 
           {auth?.status === 'starting' && (
             <GlassCard
-              surface={feel.surface}
+              surface="liquid"
               live
               tint={cardTint}
               blur={cardBlur}
@@ -577,7 +577,7 @@ export function SupportPanel({ feel }: Props) {
           {auth?.status === 'pending' && (
             <div className="flex flex-col gap-3">
               <GlassCard
-                surface={feel.surface}
+                surface="liquid"
                 live
                 tint={cardTint}
                 blur={cardBlur}
@@ -613,7 +613,7 @@ export function SupportPanel({ feel }: Props) {
 
           {auth?.status === 'authorized' && (
             <GlassCard
-              surface={feel.surface}
+              surface="liquid"
               live
               tint={cardTint}
               blur={cardBlur}
@@ -627,7 +627,7 @@ export function SupportPanel({ feel }: Props) {
           {authFailed && (
             <div className="flex flex-col gap-3">
               <GlassCard
-                surface={feel.surface}
+                surface="liquid"
                 live
                 tint={cardTint}
                 blur={cardBlur}

@@ -8,8 +8,9 @@ import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
  *
  * 只使用 liquid-glass skill 文档化的 props（surface / optics / tint / blur / Switch / Checkbox / RangeSlider 的参数）
  * 来调节手感，不修改 components/liquid-glass 下的任何组件文件。
- * 0–25 直接使用上游 frosted 材质，并把折射、色散、形变、高光等全部归零；
- * 25 之后才逐渐引入液态玻璃的光学效果，60 回到上游默认值。
+ * 组件始终使用上游 liquid 表面（不随档位切换 surface，避免运行中切换表面导致玻璃引擎状态不完整）；
+ * 0–25 由 styles.css 的 html[data-glass-mode="frosted"] 覆盖为完全透明 + 15px 模糊。
+ * 25 之后逐渐增强液态玻璃的折射、色散、形变与高光，同时降低着色与模糊保持通透，60 回到上游默认值，100 最强。
  */
 
 export type SliderFeel = {
@@ -25,7 +26,7 @@ export type SliderFeel = {
 
 export type GlassFeel = {
   value: number
-  /** 毛玻璃区间用上游 frosted 材质；其余用 liquid 材质并随数值增强 */
+  /** 毛玻璃区间只用于界面显示状态（html[data-glass-mode] + 文案）；组件表面始终使用 liquid，由 CSS 统一覆盖毛玻璃外观 */
   surface: 'frosted' | 'liquid'
   /** 输入框、搜索框等 GlassInput 的 optics */
   optics: GlassOptics
@@ -72,57 +73,59 @@ export function buildGlassFeel(rawValue: number | undefined | null): GlassFeel {
   const value = clampTouch(rawValue)
   const frosted = value <= FROSTED_END
   const optics: GlassOptics = {
-    refraction: anchor(value, 0, 1, 1.6),
-    dispersion: anchor(value, 0, 0.12, 0.3),
-    clearBlur: anchor(value, 2.4, 0.35, 0.16),
-    clearBlurEdge: anchor(value, 4.4, 2.2, 1.25),
-    bendDepth: anchor(value, 0, 1, 1.3),
-    bendCurve: anchor(value, 1.6, 1.6, 2.3),
-    rim: anchor(value, 0, 1, 1.45),
-    rimWidth: anchor(value, 1, 1, 1.2),
-    fresnel: anchor(value, 0, 1, 1.4),
-    inner: anchor(value, 0, 1, 1.2),
-    reflection: anchor(value, 0, 1, 1.6),
-    caustic: anchor(value, 0, 1, 1.65),
-    mirror: anchor(value, 0, 1, 1.65),
-    light: anchor(value, 0.65, 1, 1.25),
+    refraction: anchor(value, 0, 1, 2.1),
+    dispersion: anchor(value, 0, 0.12, 0.55),
+    clearBlur: anchor(value, 2.4, 0.35, 0.05),
+    clearBlurEdge: anchor(value, 4.4, 2.2, 0.8),
+    bendDepth: anchor(value, 0, 1, 1.5),
+    bendCurve: anchor(value, 1.6, 1.6, 1.25),
+    rim: anchor(value, 0, 1, 1.6),
+    rimWidth: anchor(value, 1, 1, 1.35),
+    fresnel: anchor(value, 0, 1, 1.6),
+    inner: anchor(value, 0, 1, 1.35),
+    reflection: anchor(value, 0, 1, 1.9),
+    caustic: anchor(value, 0, 1, 1.9),
+    mirror: anchor(value, 0, 1, 1.9),
+    light: anchor(value, 0.65, 1, 1.5),
   }
   const paneOptics: GlassOptics = {
-    refraction: anchor(value, 0, 1, 1.6),
-    dispersion: anchor(value, 0, 0.12, 0.3),
-    bendDepth: anchor(value, 0, 0.7, 1.0),
-    bendCurve: anchor(value, 8, 12, 22),
-    rim: anchor(value, 0, 1, 1.4),
-    fresnel: anchor(value, 0, 1, 1.35),
-    reflection: anchor(value, 0, 1, 1.5),
-    caustic: anchor(value, 0, 1, 1.55),
-    mirror: anchor(value, 0, 1, 1.55),
+    refraction: anchor(value, 0, 1, 2.1),
+    dispersion: anchor(value, 0, 0.12, 0.6),
+    bendDepth: anchor(value, 0, 0.7, 1.35),
+    bendCurve: anchor(value, 16, 12, 6.5),
+    rim: anchor(value, 0, 1, 1.45),
+    fresnel: anchor(value, 0, 1, 1.55),
+    reflection: anchor(value, 0, 1, 1.7),
+    caustic: anchor(value, 0, 1, 1.7),
+    mirror: anchor(value, 0, 1, 1.7),
+    light: anchor(value, 0, 1, 1.55),
+    cursorLight: true,
   }
   return {
     value,
     surface: frosted ? 'frosted' : 'liquid',
     optics,
     paneOptics,
-    buttonTint: anchor(value, 0.8, 0.6, 0.36),
-    inputTint: anchor(value, 0.92, 0.74, 0.5),
-    inputBlur: anchor(value, 8.5, 3.5, 1.2),
-    dialogTint: anchor(value, 0.86, 0.7, 0.54),
-    dialogBlur: anchor(value, 18, 10.25, 6),
-    toastTint: anchor(value, 0.86, 0.7, 0.54),
-    toastBlur: anchor(value, 18, 10.25, 6),
+    buttonTint: anchor(value, 0.8, 0.6, 0.16),
+    inputTint: anchor(value, 0.92, 0.74, 0.12),
+    inputBlur: anchor(value, 8.5, 3.5, 0.2),
+    dialogTint: anchor(value, 0.86, 0.7, 0.22),
+    dialogBlur: anchor(value, 18, 10.25, 0.8),
+    toastTint: anchor(value, 0.86, 0.7, 0.22),
+    toastBlur: anchor(value, 18, 10.25, 0.8),
     switchRefraction: anchor(value, 0, 26, 42),
     switchLensScale: anchor(value, 1, 1.55, 1.74),
     switchKnobBounce: anchor(value, 0.05, 0.3, 0.46),
     checkboxSwell: anchor(value, 1, 1.18, 1.45),
     slider: {
       refraction: anchor(value, 0, 37, 56),
-      dispersion: anchor(value, 0, 0.12, 0.26),
-      rimIntensity: anchor(value, 0, 0.55, 0.86),
+      dispersion: anchor(value, 0, 0.12, 0.42),
+      rimIntensity: anchor(value, 0, 0.55, 0.95),
       lensScale: anchor(value, 0.57, 1, 1),
       motionStretch: anchor(value, 1, 3, 5.2),
       motionSmoothing: 30,
       pressBounce: anchor(value, 0.08, 0.4, 0.56),
-      restFrost: anchor(value, 1, 1, 0.4),
+      restFrost: anchor(value, 1, 1, 0),
     },
   }
 }
